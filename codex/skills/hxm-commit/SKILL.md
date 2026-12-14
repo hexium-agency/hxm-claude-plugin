@@ -78,7 +78,8 @@ added, or deleted, the nature of the changes (feature, fix, refactor, etc.), and
 
 1. Commit rules in the repository's `CLAUDE.md` or `AGENTS.md`
 2. A commitlint config (`commitlint.config.*`, `.commitlintrc*`, or a `commitlint` key in `package.json`)
-3. The last 10 non-merge commits: `git log --no-merges -n 10 --format=%s`
+3. The last 10 non-merge commits: `git log --no-merges -n 10 --format=%s`. Ignore squash-merge subjects (ending in
+   `(#123)`): they are PR titles, not commits written to the convention. A commitlint config overrides the history
 4. A ticket ID in the branch name (`git branch --show-current`, e.g., `CU-869abc123`, `DONE-750`)
 
 If the repository prefixes commits with a ticket ID, reuse the ID from the branch and the exact separator the
@@ -89,7 +90,8 @@ Format: `type(scope): description`
 
 - **Type**: one of the types above
 - **Scope**: optional, affected area (e.g., `auth`, `api`, `ui`)
-- **Description**: imperative mood, max 50 characters, no trailing period
+- **Description**: imperative mood, lowercase first letter (unless the convention says otherwise), max 50
+  characters, no trailing period
 - **Body**: optional, max 200 characters, wrap at 100 characters per line, prefer bullet points
 
 Examples: `feat(auth): add OAuth2 login support`, `fix: resolve null pointer in user service`
@@ -111,8 +113,11 @@ EOF
 
 - **Success**: display the short commit hash and the commit title only, and state the push status: "Nothing
   pushed." or the range pushed (step 9)
-- **Failure**: pre-commit hook fails → show hook output, do not retry; empty commit → report "Nothing to commit";
-  other errors → show the error message
+- **Failure**: pre-commit hook fails → show hook output, do not retry, except when the hook only rejects the
+  message format (commitlint): fix the message to its rule and retry once; empty commit → report "Nothing to
+  commit"; other errors → show the error message
+- Never chain `git commit` with `git push` in one shell call (`;`, `&&`): push only once the commit is confirmed
+  (`git log -1 --format='%h %s'`)
 
 ### 9. Push (only with `--push`)
 

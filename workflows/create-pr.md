@@ -36,7 +36,7 @@ Title format and the language of title and body are each resolved, separately (a
 
 1. The `instructions` argument.
 2. Project conventions: `CLAUDE.md`, `AGENTS.md`, memory.
-3. Title format only: pattern inferred from recent merged PRs (`gh pr list --state merged --limit 10 --json title`): separator, prefix casing, ticket placement.
+3. Recent merged PRs (`gh pr list --state merged --limit 10 --json title,body`): the title pattern (separator, prefix casing, ticket placement) and the language of title and body, each following the majority.
 4. Fallback: `{TICKET-ID}: {short description}` title, **English**.
 
 Following a convention is expected behavior, not a deviation to report.
@@ -45,7 +45,7 @@ Following a convention is expected behavior, not a deviation to report.
 
 ### 0. Check the Working Tree
 
-Run `git status --porcelain`. If there are uncommitted or untracked changes, STOP and offer `{{command:commit}}` or `{{command:commit-atomic}}`. An unanswered question is never consent: do not commit, push or create the PR until the user replies.
+Run `git status --porcelain`. If there are uncommitted or untracked changes, STOP and offer `{{command:commit-atomic}} --pr` (commits, pushes, then comes back here), `{{command:commit}}` or `{{command:commit-atomic}}`. An unanswered question is never consent: do not commit, push or create the PR until the user replies.
 
 ### 1. Detect the Base Branch
 
@@ -69,7 +69,7 @@ Format and language follow the conventions. Look for a ticket reference in the b
 
 - Prefixed ID (`<PREFIX>-<id>`, letters, dash, alphanumeric ID): use as-is, prefix uppercased, ID's original casing preserved.
 - Bare token matching the ID shape of the project's tracker (alphanumeric starting with a digit): apply that tracker's prefix convention. Ordinary words in the branch name are never ticket IDs.
-- No reference: short conventional title (`type(scope): description`) derived from the branch's commits.
+- No reference: never borrow an ID from another branch, PR or ticket. Ask the user for the ticket, and use a short conventional title (`type(scope): description`) derived from the branch's commits only when they say there is none.
 
 The short description summarizes the branch's purpose from `git log <base>..HEAD`.
 
@@ -110,6 +110,6 @@ Display PR URL, title, base branch and label. Offer to follow CI with `gh pr che
 
 ## Notes
 
-- Never push or create the PR without the branch confirmed pushed first (step 2).
+- Never push without `--push`, "push" in `instructions`, or an explicit confirmation (step 2), and never create the PR before the branch is pushed.
 - If a PR already exists for the branch (`gh pr view`), report its URL instead of creating a duplicate.
 - Ticket detection is tracker-agnostic: any `<PREFIX>-<id>` is used verbatim.

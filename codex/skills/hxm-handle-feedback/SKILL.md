@@ -16,7 +16,7 @@ $hxm-handle-feedback [target] [context...] [--all] [--explain] [--peer <session>
 | Argument | Description |
 |----------|-------------|
 | `target` | Optional. ClickUp comment deep-link (`.../t/<workspace_id>/<task_id>?comment=<id>[&threadedComment=<id>]`), ClickUp task URL or ID (custom IDs such as `DONE-123` included), GitHub review thread URL (`...#discussion_r<id>`), PR URL or number, or path to a local file holding the comment text. When omitted, the ticket comes from the branch name and the PR from `gh pr view`. |
-| `context` | Optional free text after the target. A hypothesis to verify (e.g. "not started I think?"), with its own verdict. |
+| `context` | Optional free text after the target. A hypothesis to verify (e.g. "not started I think?"), with its own verdict, or a date filter (e.g. "only yesterday's comments", "since 2026-12-01"). |
 | `--all` | Batch mode: list every comment of the ticket and/or PR with its status, handle each founded one separately. |
 | `--explain` | Read-only: explain the comment in the context of the code, implement nothing. |
 | `--peer` | Comma-separated peer sessions working on the other side (front/back) of the same ticket. Discovered automatically when omitted (step 3). |
@@ -56,7 +56,7 @@ $hxm-handle-feedback ./feedback.txt
 
 ### 1. Resolve the Target
 
-1. Parse arguments: the first positional is the `target` if it is a URL, ID, PR number or existing file path; remaining free text is the `context` hypothesis (if it names another session or asks to check the other side, treat it as `--peer`).
+1. Parse arguments: the first positional is the `target` if it is a URL, ID, PR number or existing file path; remaining free text is the `context` hypothesis (if it names another session or asks to check the other side, treat it as `--peer`). Free text restricting comments by date ("yesterday", "since <date>") is a filter, not a hypothesis: resolve it against the current date in the user's timezone (for ClickUp, the user's `current_time` from the server) and keep only the comments posted in that range.
 2. No `target`: ticket ID from `git branch --show-current` (e.g. `CU-abc123`, `DONE-123`); PR from `gh pr view --json number,url,headRefName`. If neither is found, ask the user.
 3. **ClickUp URL:** `https://app.clickup.com/t/<workspace_id>/<task_id|custom_id>?comment=<id>&threadedComment=<id>` (workspace segment may be absent).
    - Pass the workspace ID to every ClickUp MCP call accepting one.
@@ -73,7 +73,7 @@ $hxm-handle-feedback ./feedback.txt
 
 **Always read the whole thread**, every reply in order: a later reply from the PO or client overrides the original request and any option discussed before.
 
-**Attachments:** download images attached to the comment or thread (ClickUp MCP attachment download, or GitHub comment image URLs) and read them. For a video, say so immediately and ask the user for a one-line description of it before investigating.
+**Attachments:** download images attached to the comment or thread and read them: for ClickUp, request a download link with the MCP attachment download tool, then fetch it right away with `curl` into a scratch directory outside the repository (signed links expire quickly); for GitHub, the comment image URLs. For a video, download it the same way and extract frames with `ffmpeg` (e.g. one per second) to read it; ask the user for a one-line description only if that fails.
 
 **Selecting comment(s)** when the target has no comment deep-link, classify each as:
 
@@ -92,6 +92,7 @@ Capture per comment: author, referenced file/line if any, exact request, thread'
 - Verify the `context` hypothesis if given, stating whether it holds, with evidence.
 - If the cause may be on the other side (front/back) and a peer session is named or discoverable, ask it before concluding:
   - Codex cannot discover or message other sessions. When a peer session is named, write the question for it as a copy-paste-ready block (the comment, what this side observed, the precise question), ask the user to relay it, then wait for the user to paste the answer
+- Label as a **hypothesis** anything the verdict rests on without having been checked (the reporter's settings or data, a reading of a video or screenshot), and say how to confirm it.
 - Conclude with exactly one verdict:
   - **Founded** — real and still present on this side.
   - **Already addressed** — a later change resolved it (identify the commit or code).
@@ -120,7 +121,7 @@ Skip when no code changed.
 
 If the user provided their own reply (text, or a reply URL to fetch), review it against the code instead: point out every inaccurate or missing statement and give the corrected version.
 
-Otherwise draft a short reply **in French** to copy-paste, matching the verdict: Founded, what changed and where; Already addressed, which commit/code covers it; Not founded, a courteous factual explanation.
+Otherwise draft a short reply **in French** to copy-paste, matching the verdict: Founded, what changed and where; Already addressed, which commit/code covers it; Not founded, a courteous factual explanation. When the verdict depends on the reporter's configuration or data (an option chosen, an account used), draft a question to the reporter instead of a verdict.
 
 ### 7. Final Summary
 
