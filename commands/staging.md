@@ -63,8 +63,10 @@ If `origin/<env-branch>` does not exist, STOP and tell the user, never create an
 ### 4. Merge the Feature Branch
 
 ```bash
-git merge --no-ff <feature-branch>
+git merge --no-ff -m "Merge branch '<feature-branch>' into <env-branch>" <feature-branch>
 ```
+
+Always pass the message: on a detached checkout, git would title the merge "into HEAD".
 
 Merge only: **never rebase the feature branch onto the environment branch, never rebase the environment branch**.
 
@@ -78,7 +80,7 @@ Classify each conflict with the /hxm:rebase rules:
 
 Environment branches often carry other features' unmerged work: when a conflict involves code existing only on the environment branch, keep that code and add the feature's change around it, unless the intents clash (then non-trivial). When in doubt about triviality, treat it as non-trivial.
 
-After resolving all conflicts: `git add <files>` then `git commit --no-edit`.
+After resolving all conflicts: `git add <files>` then `git commit --no-edit` (it keeps the message given to `git merge`).
 
 ### 5. Push the Environment Branch
 
