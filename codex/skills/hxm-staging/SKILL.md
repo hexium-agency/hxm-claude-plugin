@@ -90,6 +90,15 @@ git push origin HEAD:<env-branch>
 
 **Never use `--force` or `--force-with-lease` on an environment branch.** If the push is rejected because the remote moved, fetch again and restart from step 3, never overwrite the remote.
 
+**Watch the deployment.** A push is not a deployment: never report the environment as deployed without checking.
+
+1. Find what deploys `<env-branch>`: a workflow in `.github/workflows/` triggered on push to it, or the commit statuses and check runs a hosting integration (e.g. Vercel) reports on the pushed SHA.
+2. Follow it to the end:
+   - Workflow: `gh run list --branch <env-branch> --limit 5 --json databaseId,headSha,status`, keep the run of the pushed SHA, then `gh run watch <id> --exit-status`.
+   - Hosting integration: poll `gh api repos/{owner}/{repo}/commits/<sha>/status` and `gh api repos/{owner}/{repo}/commits/<sha>/check-runs` until they settle.
+3. Nothing found that deploys the branch, or nothing reported after a few minutes: say so in the report, do not claim the deployment happened.
+4. Failed because another deployment was already running (e.g. "already deploying"): offer to re-run it (`gh run rerun <id>`) once the other one is over. Any other failure: report the failing step and its log excerpt.
+
 ### 6. Return to the Feature Branch
 
 ```bash
@@ -103,6 +112,7 @@ Always come back, including when the process stopped or was aborted, once the me
 - Environment branch and feature branch used.
 - Conflicts: which were auto-resolved (and how), which required the user.
 - Merge commit SHA and push status (pushed, skipped with `--no-push`, or rejected).
+- Deployment status: succeeded, failed (with the failing step), or not verifiable (and why).
 - The branch HEAD is now on.
 
 The feature branch is left untouched: the merge only exists on the environment branch.

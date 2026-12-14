@@ -120,7 +120,7 @@ When several fixes are valid: take the preference stated in the thread first (PO
 Skip when no code changed.
 
 1. Run the tests targeting the changed code and the project's linter.
-2. If the local stack (e.g. Sail, Docker Compose) is down and its ports are free, start it detached without asking; ask only when a port is held by another stack.
+2. If the local stack (e.g. Sail, Docker Compose) is down and its ports are free, start it detached without asking; ask only when a port is held by another stack. When it runs, check it mounts this worktree (container mounts or project directory); if it mounts another checkout, ask before switching it. Never read `.env*` files: take ports and service names from `.env.example` or `docker-compose.yml`.
 3. Fix failures caused by the change; report unrelated ones (flaky, pre-existing) separately, unfixed.
 
 ### 6. Draft a Reply

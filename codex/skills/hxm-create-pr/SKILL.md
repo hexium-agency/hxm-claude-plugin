@@ -83,7 +83,7 @@ Inspect the commits and diff: bug fix is `bug`, everything else (feature, improv
 
 ### 6. Link the Ticket
 
-With the ClickUp MCP server, resolve the ticket URL (custom IDs such as `DONE-123` included) and link it in the body. Otherwise leave a visible placeholder (e.g. `<ticket URL>`) next to the ticket ID; never guess a URL.
+With the ClickUp MCP server, resolve the ticket URL (custom IDs such as `DONE-123` included) and link it in the body. Pass a workspace ID to every call accepting one: the one from a known ticket URL, otherwise try each workspace the server lists until the ticket is found. Otherwise leave a visible placeholder (e.g. `<ticket URL>`) next to the ticket ID; never guess a URL.
 
 ### 7. Create the PR
 

@@ -28,7 +28,7 @@ $hxm-spec-ticket https://app.clickup.com/t/abc123 --feedback --context "Focus on
 
 ### 1. Parse Arguments
 
-1. First positional argument is the ticket identifier; clean it: strip `CU-` and `#` prefixes, extract the ID from a URL (`clickup.com/t/<id>`).
+1. First positional argument is the ticket identifier; clean it: strip `CU-` and `#` prefixes, extract the ID from a URL (`clickup.com/t/<id>`). When the URL has the form `.../t/<workspace_id>/<task_id>`, keep `<workspace_id>` and pass it to every ClickUp MCP call accepting a workspace ID. Without one, if the server reports several workspaces, retry with each workspace it lists until the ticket is found.
 2. Ticket manager: from the URL format, ClickUp by default.
 3. Parse `--feedback` (boolean) and `--context` (string, may be empty). Free text after the ticket is an implicit `--context`, appended to any explicit one.
 4. Images pasted in the invocation are part of the specification: analyze them with the ticket corpus.

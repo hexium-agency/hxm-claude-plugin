@@ -1,7 +1,7 @@
 ---
 description: Diagnose a failing Laravel/Pest test suite — classify each failure as infrastructure noise or a real branch regression, and fix only the regressions
 argument-hint: [<pasted-test-output>] [--run]
-allowed-tools: [Read, Grep, Glob, Edit, Bash(sail artisan test:*), Bash(sail npm run build:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git merge-base:*), Bash(git reflog:*)]
+allowed-tools: [Read, Grep, Glob, Edit, Bash(sail artisan test:*), Bash(sail npm run build:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git merge-base:*), Bash(git reflog:*), Bash(sail ps:*), Bash(docker ps:*), Bash(docker inspect:*)]
 model: sonnet
 ---
 
@@ -29,6 +29,8 @@ Diagnoses a failing Laravel/Pest test suite. Each failure is classified as eithe
 - Tests run ONLY via `sail artisan test --parallel --compact`. NEVER set up an alternative environment: no local PHP, no OpenTelemetry workaround, no direct `vendor/bin/pest`.
 - ALWAYS run `sail npm run build` BEFORE running the Browser suite.
 - NEVER run the Feature and Browser suites at the same time — they share the test database. Run them sequentially: Feature first, then `sail npm run build`, then Browser.
+- The stack may be shared between worktrees. Before running anything through Sail, check it is running and mounts this worktree (`sail ps`, or `docker ps` and the container's mounts or project directory). If it is stopped or mounts another checkout, STOP and ask the user whether to start or switch it (give the exact command, detached). NEVER stop another worktree's stack.
+- NEVER read `.env*` files: take ports and service names from `.env.example` or `docker-compose.yml`.
 
 ## Process
 

@@ -156,7 +156,10 @@
       "Bash(git log:*)",
       "Bash(git branch:*)",
       "Bash(git merge-base:*)",
-      "Bash(git reflog:*)"
+      "Bash(git reflog:*)",
+      "Bash(sail ps:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker inspect:*)"
     ],
     "model": "sonnet"
   },
@@ -243,7 +246,13 @@
       "Bash(git ls-remote:*)",
       "Bash(git grep:*)",
       "Bash(git push -u origin HEAD)",
-      "Bash(gh pr view:*)"
+      "Bash(gh pr view:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker inspect:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run watch:*)",
+      "Bash(gh api:*)"
     ],
     "model": "sonnet"
   },
@@ -285,7 +294,11 @@
       "Bash(git log:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(git push origin HEAD:*)"
+      "Bash(git push origin HEAD:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run watch:*)",
+      "Bash(gh api:*)"
     ],
     "model": "sonnet"
   },

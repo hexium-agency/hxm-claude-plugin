@@ -45,7 +45,10 @@ branch operations and the attachment downloads they need.
 
 ### 2. Retrieve Ticket Information
 
-1. Clean the ID: strip `CU-` and `#` prefixes; extract it from a full URL
+1. Clean the ID: strip `CU-` and `#` prefixes; extract it from a full URL. **Workspace:** when the URL has the
+   form `.../t/<workspace_id>/<task_id>`, keep `<workspace_id>` and pass it to every ClickUp MCP call accepting a
+   workspace ID. Without one, if the server reports several workspaces, retry with each workspace it lists until
+   the ticket is found
 2. With the connected ClickUp MCP server, retrieve the full ticket by ID (title, description, status, priority,
    attachment metadata) using whichever task-fetch tool it exposes. If comments are not included, also call its
    task comments tool
@@ -188,6 +191,12 @@ Include:
    - The stack to start, detached so it survives the session (e.g., `sail up -d`, not `sail up`)
    - The test accounts and data to seed, and how (seeder, factory, tinker command)
    - The local HTTP calls to run (URL and method), which need approval
+   - The stack's current state and the checkout it mounts (container mounts or project directory): when starting
+     it or switching it to this worktree needs an interactive or shared command (e.g. `make worktree`), name the
+     exact command and the worktree to mount, as a user action to take when approving the plan
+   - Any browser automation the check needs, and whether it is connected now
+   - Ports, service names and credentials come from `.env.example`, `docker-compose.yml` or project memory: never
+     read `.env*` files
 8. **Risks and Considerations:** potential issues and mitigations
 
 **With `--feedback`:** add a "Feedback Summary" section listing each feedback item, marking fixes vs enhancements, referencing the original implementation where relevant.

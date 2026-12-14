@@ -98,7 +98,7 @@ No regression: report it and stop, nothing to commit.
 
 Run only the tests and checks covering the fixed regressions, using the project's own commands (read `composer.json` / `package.json` scripts and the CI workflow file to match CI).
 
-The local stack (Sail) may be shared between worktrees. Before running anything through Sail, check it is running and belongs to this worktree (`sail ps`, or `docker ps` and the container's project directory). If stopped or held by another worktree, STOP and ask the user: never stop another worktree's stack, never fall back to a non-Sail environment.
+The local stack (Sail) may be shared between worktrees. Before running anything through Sail, check it is running and belongs to this worktree (`sail ps`, or `docker ps` and the container's project directory). If stopped or held by another worktree, STOP and ask the user: never stop another worktree's stack, never fall back to a non-Sail environment. Never read `.env*` files: take ports and service names from `.env.example` or `docker-compose.yml`.
 
 If a local run fails, report it and do not commit.
 

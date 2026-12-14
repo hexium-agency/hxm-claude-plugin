@@ -87,6 +87,8 @@ Report the candidates; modify them only if `instructions` explicitly ask.
 
 Once the rebase is clean, verify. If any check fails, STOP and report it; do not push.
 
+**Stack check (both modes):** the local stack (Sail, Docker Compose) may be shared between worktrees. Before running anything through it, check it is running and mounts this worktree (`sail ps`, or `docker ps` and the container's mounts or project directory). If it is stopped or mounts another checkout, STOP and ask once: start or switch it (give the exact command, detached), or push without the checks that need it (reported as "not run"). Never stop another worktree's stack, never fall back to a non-Sail environment for tests. Ports and service names come from `.env.example` or `docker-compose.yml`: never read `.env*` files.
+
 **Light verification (default, without `--ci`):**
 
 - Type check and lint, per what the project exposes (`composer.json` / `package.json` scripts).
@@ -119,6 +121,8 @@ git ls-remote --exit-code --heads origin <current-branch>
 
 Note the remote SHA before and after for the report.
 
+**Deploying branches:** when a workflow in `.github/workflows/` deploys on push to `<current-branch>`, watch that deployment after the push, as {{command:staging}} does (step 5).
+
 **Never use `--force`. Never force-push an incomplete rebase or one with unresolved conflicts.** `--force-with-lease` is the only accepted force flag: it fails if the remote moved since the last fetch, protecting teammates' work.
 
 If the push is rejected for authentication (e.g. `Permission denied (publickey)`), STOP and give the user the exact command to run themselves.
@@ -128,7 +132,8 @@ If the push is rejected for authentication (e.g. `Permission denied (publickey)`
 - **First line, push status:** `Pushed <old-sha>→<new-sha>` (mention when the remote branch was created) or `Not pushed: <reason>` (`--no-push`, verification failure, empty branch, authentication, ...).
 - Base used (`origin/<base-branch>`), commits replayed, upstream commits brought in.
 - Conflicts: auto-resolved (and how), those that required the user, every borderline resolution.
-- Verification results (light or `--ci`), including the removed symbols check.
+- Verification results (light or `--ci`), including the removed symbols check; checks skipped because the stack was unavailable are listed as "not run".
+- **Deployment:** when the push triggered one (step 8), its final status.
 - Upstream impact scan candidates, and the outcome of the `instructions`, if any.
 - **New migrations brought by the base:** detect the migrations directory generically (e.g. `database/migrations`, `migrations/`, `db/migrate`, `prisma/migrations`), list `git diff --name-only --diff-filter=A OLD_BASE origin/<base-branch> -- <migrations-dir>`, recommend running them locally.
 - **PR state:** `gh pr view --json number,baseRefName,mergeable`: number, base, mergeability. Flag a PR base that differs from the rebase base. If no PR exists, suggest {{command:create-pr}}.
