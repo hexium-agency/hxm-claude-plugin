@@ -50,7 +50,7 @@ For ClickUp, with the connected MCP server:
 
 1. Fetch the ticket by ID (title, description, status, priority, attachment metadata) with whichever task-fetch tool the server exposes. If comments are not included, also call its task-comments tool.
 2. **Comment threads:** fetch the thread of every comment that has replies with the threaded-comments tool. If the URL carries `?comment=<id>`, fetch that thread first and treat it as the focus of the request. A decision in a comment or reply overrides the description.
-3. **Attachments:** for every image or PDF, request a download link via the attachment download capability, fetch it immediately and only once into a scratch directory outside the repository, then read it. On failure, list the unreadable attachments and ask the user to paste them.
+3. **Attachments:** for every image or PDF, request a download link via the attachment download capability, fetch it immediately and only once into a scratch directory outside the repository, then read it. On failure, list the unreadable attachments and ask the user to paste them. Skip images under about 1 KB and email-signature or tracking images (`pixel.png`, logos): name them as skipped.
 4. **Linked documents:** retrieve via the document capability (list pages, then fetch each page).
 
 **CRITICAL:** If the MCP server is unavailable, tell the user retrieval failed, ask for the ticket details manually, then continue with them.

@@ -42,7 +42,8 @@ branch operations and the attachment downloads they need.
 2. Parse flags: `--feedback` (boolean), `--context`, `--scope`, `--peer` (list); the last three may be empty
 3. Free text after the ticket is an implicit `--context`, appended to any explicit one. When it states the part
    this session plans or names another session (e.g., "you plan the backend, talk with `abc123-frontend`"), treat
-   it as `--scope` and `--peer`
+   it as `--scope` and `--peer`. When it asks whether another repository is involved (e.g., "tell me if the
+   frontend needs changes"), answer it first in the plan summary (step 11)
 4. Images pasted in the invocation are part of the specification: analyze them with the ticket corpus
 5. Write the plan and the questions in the language the user writes in
 
@@ -60,7 +61,8 @@ branch operations and the attachment downloads they need.
    in a comment or reply overrides the description
 4. **Attachments:** for every image or PDF, request a download link with the server's attachment download
    capability, fetch it immediately and only once into a scratch directory outside the repository, then read it.
-   If a download fails, list the unreadable attachments and ask the user to paste them
+   If a download fails, list the unreadable attachments and ask the user to paste them. Skip images under about 1 KB
+   and email-signature or tracking images (`pixel.png`, logos): name them as skipped
 5. Retrieve linked documents via the server's document capability (may require listing the pages, then fetching
    each)
 
@@ -159,7 +161,8 @@ By repository type:
 ### 8. Explore Codebase
 
 <!-- provider:claude -->
-1. Use the Task tool with `subagent_type=Explore` to:
+1. Explore with targeted greps and reads; use Explore subagents (Task tool, `subagent_type=Explore`, in parallel)
+   only when the affected area spans several modules or repositories. Explore to:
 <!-- /provider -->
 <!-- provider:codex -->
 1. Explore the codebase yourself (targeted greps and reads) to:
@@ -221,6 +224,8 @@ If ambiguities or missing information were identified:
 2. One decision per question, specific and actionable
 3. Put shared facts in a short preamble; keep each question's description to two lines or less
 4. Offer reasonable default options when possible, with a recommended one
+5. For a `fix/` ticket, when an option changes behavior beyond the reported bug (visible to every user, every
+   document, existing data), ask before choosing it and recommend the least disruptive option
 
 With peers, only the lead asks cross-cutting questions (step 9).
 
@@ -240,13 +245,17 @@ Include:
    - The stack to start, detached so it survives the session (e.g., `sail up -d`, not `sail up`)
    - The test accounts and data to seed, and how (seeder, factory, tinker command)
    - The local HTTP calls to run (URL and method), which need approval
+   - Any throwaway probe script and where it lives: the scratch directory, never inside the repository
    - The stack's current state and the checkout it mounts (container mounts or project directory): when starting
      it or switching it to this worktree needs an interactive or shared command (e.g. `make worktree`), name the
      exact command and the worktree to mount, as a user action to take when approving the plan
    - Any browser automation the check needs, and whether it is connected now
    - Ports, service names and credentials come from `.env.example`, `docker-compose.yml` or project memory: never
      read `.env*` files
-8. **Risks and Considerations:** potential issues and mitigations
+8. **Risks and Considerations:** potential issues and mitigations, and every user-visible change outside the
+   reported bug
+9. **Other Repositories:** whether another repository (frontend, backend, a sibling service) needs changes, what
+   they are and the contract between them; "None" when this one suffices
 
 **With `--feedback`:** add a "Feedback Summary" section listing each feedback item, marking fixes vs enhancements, referencing the original implementation where relevant.
 
@@ -265,7 +274,8 @@ Include:
 2. Present the plan to the user and wait for explicit approval before any implementation
 <!-- /provider -->
 3. End with a **Next steps** line: verify the implementation, then `{{command:commit-atomic}}` (with `--push` or
-   `--pr`) or `{{command:create-pr}}`. Propose these commands; never run them
+   `--pr`) or `{{command:create-pr}}`; when another repository needs changes and no peer session handles them,
+   `{{command:handoff}}`. Propose these commands; never run them
 
 ## Output
 
