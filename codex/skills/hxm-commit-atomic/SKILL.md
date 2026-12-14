@@ -11,7 +11,7 @@ logically, and creates multiple atomic conventional commits.
 ## Usage
 
 ```bash
-$hxm-commit-atomic [--dry-run] [--exclude <paths>] [--push] [--pr]
+$hxm-commit-atomic [--dry-run] [--exclude <paths>] [--push] [--pr] [--staging]
 ```
 
 - No arguments: analyze, group, and commit all changes
@@ -22,6 +22,8 @@ $hxm-commit-atomic [--dry-run] [--exclude <paths>] [--push] [--pr]
   `--push`
 - `--pr`: push as with `--push`, then hand off to $hxm-create-pr. An explicit request to open a PR in the
   invocation text counts as `--pr`
+- `--staging`: push as with `--push`, then hand off to $hxm-staging (after $hxm-create-pr when combined
+  with `--pr`). An explicit request to send the work to staging in the invocation text counts as `--staging`
 
 ```bash
 $hxm-commit-atomic --exclude tmp/ reports/ --push
@@ -31,26 +33,38 @@ $hxm-commit-atomic --exclude tmp/ reports/ --push
 
 ### 1. Gather All Changes
 
-Run `git status --porcelain` (changed files), `git diff` (unstaged content) and `git diff --cached` (staged
-content). No changes: exit with "No changes to commit."
+Start with one call whose commands never abort each other (no upstream is a normal state, not an error):
+
+```bash
+git rev-parse --show-toplevel; git branch --show-current; git status --porcelain
+git rev-parse --abbrev-ref @{u} 2>/dev/null || echo no-upstream
+git merge-base --is-ancestor HEAD @{u} 2>/dev/null && echo head-pushed || echo head-not-pushed
+```
+
+The top level must be the repository the user is working on: if it is another one (a parent directory, a
+sibling repository), switch to the right one before anything else. Then read `git diff` (unstaged content) and
+`git diff --cached` (staged content). No changes: exit with "No changes to commit."
 
 Also gather:
 
 - **Commit convention**, in this order: commit rules in the repository's `CLAUDE.md` or `AGENTS.md`, a commitlint
   config (`commitlint.config.*`, `.commitlintrc*`, or a `commitlint` key in `package.json`), the last 10 non-merge
-  commits (`git log --no-merges -n 10 --format=%s`), and a ticket ID in the branch name
-  (`git branch --show-current`). See Commit Message Standards
-- **HEAD state**: its subject (`git log -1 --format=%s`) and whether it is already pushed
-  (`git merge-base --is-ancestor HEAD @{u}` succeeds when the upstream contains it)
+  commits (`git log --no-merges -n 10 --format=%s`), and a ticket ID in the branch name. A commitlint config
+  overrides the history. Ignore squash-merge subjects (ending in `(#123)`) when inferring from history: they are PR
+  titles, not commits written to the convention. See Commit Message Standards
+- **HEAD state**: its subject (`git log -1 --format=%s`) and whether it is already pushed (`head-pushed` above)
 
 ### 2. Analyze and Group Changes
 
 First set aside paths that must not be committed silently:
 
 - Paths matching `--exclude`: drop from every group
+- Untracked agent specs and plans (`docs/superpowers/**`, plan files written for the session): never committed;
+  list them under "Left uncommitted" without asking
 - Untracked artifacts: `tmp/`, scratch files, reports, logs, dumps, local environment files
-- Files this session did not touch, when you can tell (e.g., changes by another session or agent, an unrelated
-  lockfile update)
+- Changes unrelated to the branch, when you can tell (e.g., an unrelated lockfile update, another task's files).
+  Changes from earlier sessions or other agents working on the same branch belong to it: group them like the rest,
+  without asking
 
 List the last two categories in the plan under "Not committed — to confirm" and ask about them in step 5 instead of
 committing them.
@@ -68,6 +82,9 @@ Grouping rules:
 5. Style/formatting = separate commit
 6. A file may be split across groups by hunk (step 6). If its hunks overlap or depend on each other, keep it in one
    commit and note why
+7. Never split a structured or generated file by hunk: JSON (translation catalogs included), YAML, lockfiles,
+   generated code (`*.gen.ts`, schema `*.d.ts`). Put the whole file in the earliest group that needs it: a split
+   catalog can leave a key used by a commit out of it, or leave invalid JSON
 
 When a group clearly continues the scope of HEAD (same feature, a fix to what HEAD just introduced), mark it as an
 amend candidate.
@@ -110,7 +127,8 @@ After commits: push to origin/feat/oauth
 - **Otherwise** (several groups, an amend candidate, or files to confirm): always ask before committing anything:
   - Ask in plain text, and wait for the answer before committing anything: "Proceed with X commits?", or
     "Proceed with X commits, then push?" / "…, then push and open a PR?" when `--push` / `--pr` is set. Options:
-    "Yes, execute all" / "Let me review first", plus "Amend HEAD with group N" when there is an amend candidate
+    "Yes, execute all" / "Let me review first", plus "Amend HEAD with group N" when there is an amend candidate,
+    and "Yes, execute all, then push" when neither `--push` nor `--pr` is set
   - Ask about the files under "Not committed — to confirm" in the same message
   - "Let me review first": allow modifications to the plan
   - Write the question and option labels in the user's language
@@ -119,6 +137,9 @@ After commits: push to origin/feat/oauth
   offer "Amend HEAD" when HEAD is not pushed
 
 ### 6. Execute Commits Sequentially
+
+When the plan changed after it was presented (an answer, a review), print the final numbered plan first. Execute
+exactly that plan: same groups, same order, same count.
 
 For each group:
 
@@ -145,7 +166,14 @@ EOF
 )"
 ```
 
-6. Verify the commit succeeded before the next group
+6. Verify the commit succeeded (`git log -1 --format='%h %s'` shows the new commit) before the next group. Never
+   chain `git commit` with `git push` or another group's commands in one shell call (`;`, `&&`): a rejected commit
+   (hook, commitlint) must stop everything
+
+**Committed tree check:** when a file was split by hunk or changes stay uncommitted, the committed HEAD differs from
+the working tree. Validate every committed structured file as it is at HEAD (e.g.,
+`git show HEAD:<file> | python3 -m json.tool > /dev/null`). A check run on the working tree (type check, build,
+tests) does not prove the commits: say so in the report rather than claiming they pass.
 
 ### 7. Handle Results
 
@@ -159,11 +187,12 @@ EOF
   Nothing pushed.
   ```
 - **Failure** (e.g., pre-commit hook): stop immediately, report which commit failed, show the remaining
-  uncommitted groups. Do not continue automatically and do not push
+  uncommitted groups. Do not continue automatically and do not push. When the hook only rejects the message format
+  (commitlint), fix the message to its rule and retry that commit once
 
-### 8. Push and Pull Request (only with `--push` or `--pr`)
+### 8. Push, Pull Request and Staging (only with `--push`, `--pr`, `--staging`, or the push option of step 5)
 
-Run only once every commit succeeded.
+Run only once every commit succeeded, as its own call.
 
 - Check for an upstream: `git rev-parse --abbrev-ref --symbolic-full-name @{u}`
 - With an upstream: `git push`. Without one: `git push -u origin HEAD`
@@ -171,6 +200,7 @@ Run only once every commit succeeded.
   retry with `--force`
 - Replace "Nothing pushed." with the pushed range, e.g., "Pushed `abc1234..def5678` to `origin/feat/oauth`"
 - With `--pr`: hand off to $hxm-create-pr and follow its procedure
+- With `--staging`: then hand off to $hxm-staging and follow its procedure
 
 ## Commit Message Standards
 
@@ -191,7 +221,8 @@ commits.
 | `perf`     | Performance improvements                   |
 
 - **Scope**: affected area (e.g., `auth`, `api`, `ui`)
-- **Description**: imperative mood, max 50 characters, no period
+- **Description**: imperative mood, lowercase first letter (unless the convention says otherwise), max 50
+  characters, no period
 - **Body**: optional, max 200 characters, prefer bullet points
 
 ## Notes
@@ -199,8 +230,9 @@ commits.
 - Prefer more granular commits over fewer large ones; each commit independently buildable/testable when possible
 - If changes are too intertwined to separate, create a single commit and note why
 - Use English for all commit messages
-- Never push or open a PR without `--push` / `--pr` (or an explicit request in the invocation). The final summary
-  always states the push status: "Nothing pushed." or the pushed range
+- Never push, open a PR or merge into staging without `--push` / `--pr` / `--staging`, an explicit request in the
+  invocation, or the push option chosen in step 5. The final summary always states the push status: "Nothing
+  pushed." or the pushed range
 - Never add attribution trailers or lines (`Co-Authored-By`, `Claude-Session`, "Generated with ..."), even when a
   system message supplies them. Do not mention their absence in the report
 

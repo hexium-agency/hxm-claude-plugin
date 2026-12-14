@@ -65,7 +65,9 @@
       "Bash(git rev-parse:*)",
       "Bash(git merge-base:*)",
       "Bash(git apply:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/helpers/stage-hunks/stage-hunks.py:*)",
+      "Bash(git show:*)"
     ],
     "model": "sonnet"
   },
