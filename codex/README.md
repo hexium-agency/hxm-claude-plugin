@@ -11,7 +11,7 @@ Everything here (`skills/`, `.codex-plugin/plugin.json`) is produced by
 | Path | Origin |
 |------|--------|
 | `skills/hxm-<workflow>/SKILL.md` | `workflows/<workflow>.md` — 19 business procedures |
-| `skills/hxm-<expert>/SKILL.md` | `experts/<expert>.md` — 5 domain expertises |
+| `skills/hxm-<expert>/SKILL.md` | `experts/<expert>.md` — domain expertises |
 | `.codex-plugin/plugin.json` | Derived from `.claude-plugin/plugin.json` (same version, always) |
 
 Each skill carries a minimal `name` + `description` frontmatter, the business procedure itself, an
@@ -80,10 +80,9 @@ the skills that depend on them:
 
 | Dependency | Needed by |
 |------------|-----------|
-| ClickUp MCP server | `hxm-plan-ticket`, `hxm-spec-ticket`, `hxm-estimate-ticket`, `hxm-wrap-up`, `hxm-handle-feedback`, `hxm-timesheet` |
+| ClickUp MCP server | `hxm-plan-ticket`, `hxm-spec-ticket`, `hxm-estimate-ticket`, `hxm-handle-feedback`, `hxm-timesheet` |
 | Figma MCP server | `hxm-spec-ticket` |
-| Context7 MCP server | `hxm-context7-expert` |
-| GitHub CLI (`gh`), authenticated | `hxm-create-pr`, `hxm-fix-ci`, `hxm-handle-feedback` |
+| GitHub CLI (`gh`), authenticated | `hxm-create-pr`, `hxm-handle-feedback` |
 
 Every skill degrades gracefully: when a dependency is missing it reports the fact and continues
 without that part of the analysis.
@@ -99,7 +98,7 @@ These are deliberate, and follow from Codex not having the Claude Code primitive
 2. **No per-skill model pinning.** Claude commands pin `haiku` / `sonnet` / `opus`. Codex skills run on
    whatever model the session uses.
 3. **No subagents.** Where a Claude command delegates to `Task` with `subagent_type=Explore`
-   (`hxm-plan-ticket`, `hxm-spec-ticket`, `hxm-wrap-up`), the Codex skill explores inline with
+   (`hxm-plan-ticket`, `hxm-spec-ticket`), the Codex skill explores inline with
    targeted greps and reads. Slower on very large diffs, same output.
 4. **No plan mode.** `EnterPlanMode` / `ExitPlanMode` (`hxm-plan-ticket`) and the "must not run in
    plan mode" guard (`hxm-commit`, `hxm-commit-atomic`, `hxm-bump`) have no Codex counterpart.
@@ -107,13 +106,16 @@ These are deliberate, and follow from Codex not having the Claude Code primitive
    simply dropped for Codex.
 5. **No structured question widget.** `AskUserQuestion` becomes a plain-text question the skill must
    ask before continuing. The confirmation is still mandatory.
-6. **The five experts are plain skills.** In Claude they are autonomous subagents with their own tool
-   allowlist; in Codex they are knowledge modules the main agent reads.
-7. **`hxm-timesheet` is reduced.** It cannot read Codex session logs, so the draft relies on the
+6. **Experts are plain skills.** In Claude they are autonomous subagents; in Codex they are knowledge
+   modules the main agent reads.
+7. **`hxm-review` reviews inline.** The Claude command delegates to the built-in `/code-review` skill
+   with the team's criteria; Codex has no equivalent, so the skill reads the diff and applies the same
+   criteria itself.
+8. **`hxm-timesheet` is reduced.** It cannot read Codex session logs, so the draft relies on the
    user's hints and the ClickUp anchors only. It lists the validated time entries for the user to create
    instead of logging them, and its manual-only invocation is expressed in its description, not
    enforced.
-8. **Namespacing is manual.** Claude scopes commands as `/hxm:commit` natively; Codex has one flat
+9. **Namespacing is manual.** Claude scopes commands as `/hxm:commit` natively; Codex has one flat
    `$name` namespace, so the prefix is baked into the generated skill names instead.
 
 The manifest itself is not a limitation: `.codex-plugin/plugin.json` is generated from

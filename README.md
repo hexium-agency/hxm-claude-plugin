@@ -32,8 +32,8 @@ that distribution.
 ## Architecture: one source, two distributions
 
 ```
-workflows/            # 19 canonical business procedures — provider-neutral
-experts/              #  5 canonical domain expertises  — provider-neutral
+workflows/            # 15 canonical business procedures — provider-neutral
+experts/              #  1 canonical domain expertise   — provider-neutral
 bindings/claude/      # the only irreducible Claude-specific data (model, allowed-tools, disable-model-invocation)
 bindings/codex/       # Codex-only manifest metadata (the required `interface` block)
 helpers/              # runtime helpers called by the Claude commands (shipped, not generated)
@@ -72,7 +72,7 @@ requires: none | clickup | figma | context7 | gh (comma-separated)
 
 Two template mechanisms keep the body neutral:
 
-- `{{command:review}}` renders as `/hxm:review` for Claude and `/review` for Codex.
+- `{{command:commit}}` renders as `/hxm:commit` for Claude and `$hxm-commit` for Codex.
 - Provider blocks isolate what genuinely differs between runtimes:
 
   ```markdown
@@ -157,11 +157,10 @@ python3 ~/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py ./code
 - [Claude Code](https://code.claude.com) CLI
 - `jq` (generation and validation scripts)
 - A ClickUp MCP server, for the ticket commands: `/hxm:plan-ticket`, `/hxm:estimate-ticket`,
-  `/hxm:spec-ticket`, `/hxm:wrap-up`, `/hxm:handle-feedback`, `/hxm:timesheet`
+  `/hxm:spec-ticket`, `/hxm:handle-feedback`, `/hxm:timesheet`
 - `python3`, for `/hxm:timesheet` (session analysis helper)
 - A Figma MCP server, for `/hxm:spec-ticket`
-- A Context7 MCP server, for the `context7-expert` agent
-- The GitHub CLI (`gh`), authenticated, for `/hxm:create-pr`, `/hxm:fix-ci` and `/hxm:handle-feedback`
+- The GitHub CLI (`gh`), authenticated, for `/hxm:create-pr` and `/hxm:handle-feedback`
 
 No credentials or MCP configuration are shipped with this plugin.
 

@@ -1,100 +1,60 @@
 ---
 name: hxm-review
-description: Use when the user asks for a code review of staged changes, of a specific file, or of a diff against a base branch. Reports findings by severity without modifying the code.
+description: Use when the user asks to review a pull request, a branch or a diff. Focuses on technical quality (structure, readability, maintainability, consistency) and leaves functional checks to QA, unless something is truly blocking.
 ---
 
-# Quick Code Review
+# Review
 
-Performs a focused code review on staged changes, a specific file, or a diff against a base branch. Unlike `$hxm-wrap-up` which provides a full branch report, this command delivers a fast, targeted review.
+Review a pull request, a branch or the current diff the way the team reviews: strict on the technical
+side, light on the functional side, which QA verifies afterwards.
 
-## Usage
+- Target: a PR number or URL, a branch, or nothing for the current branch.
+- Level: `high` by default.
+- Any other text is context for this review only (whether the feature is already in production, a
+  message from the developer, a point to look at): pass it along as given. Do not ask for it when it
+  is missing.
 
-```bash
-$hxm-review [<target>] [--staged] [--base <branch>]
-```
+## Review criteria
 
-## Arguments
+Focus on the code itself:
 
-| Argument | Type | Description |
-|----------|------|-------------|
-| `target` | string | Optional. File path or directory to review. If omitted, reviews staged changes. |
-| `--staged` | flag | Review only staged changes (default when no target is provided) |
-| `--base` | string | Base branch for comparison (default: auto-detect main/master/develop) |
+- **Structure**: responsibilities split at the right place, nothing doing two jobs; on the frontend,
+  display components separated from business components.
+- **Readability and understanding**: a reader new to the code gets it without asking the author;
+  names say what things are.
+- **Maintainability**: duplication, dead code, fragile coupling, workarounds that will cost later
+  (TypeScript tricks to silence the compiler, `any`, casts hiding a wrong type).
+- **Consistency**, as a human reviewer would read it: naming of variables, methods and files, the
+  patterns already used in the project, method visibility and ordering, the project's own conventions
+  (`CLAUDE.md`, `AGENTS.md`).
+- **Contracts**: types coming from the backend match what the API returns.
+- **Technical risks**: bugs, security, performance, data handled wrongly. Regressions and existing data
+  matter only when the feature is already in production.
+- A style or static-analysis PR must change no behavior: check it, and check that the code it removes
+  as dead is really unused.
 
-## Examples
+Functional behavior is QA's job: report a functional problem only when it is truly blocking. When the
+user asks why a design choice is useful (a pattern, polymorphism), explain it and say whether it is
+implemented correctly.
 
-```bash
-# Review staged changes
-$hxm-review --staged
+## Run
 
-# Review a specific file
-$hxm-review src/services/auth.ts
+Read the diff of the target against its base (`gh pr diff`, or `git diff` from the merge-base) and the
+code around each change, then review it with the criteria above.
 
-# Review changes against develop
-$hxm-review --base develop
+## Done
 
-# Review a directory
-$hxm-review src/auth/
-```
+Findings ranked by severity, blocking ones first, each with its location (`path:line`), why it matters
+and the fix. Do not post anything on GitHub. When the user asks for comments, draft them in their own
+review tone if their instructions define one, and post them at most as a pending review they submit
+themselves.
 
-## Process
+## Prerequisites
 
-### 1. Determine Review Scope
+- **GitHub CLI (`gh`)**, authenticated against the repository remote.
 
-- If `target` is a file path: Review that file (read current content + diff if modified)
-- If `target` is a directory: Review all modified files in that directory
-- If `--staged`: Review staged changes only (`git diff --cached`)
-- If `--base`: Review diff against the specified branch (`git diff <base>..HEAD`)
-- If no arguments: Default to `--staged`
-
-### 2. Gather Changes
-
-```bash
-# For staged changes
-git diff --cached
-
-# For base branch comparison
-git diff <base>..HEAD -- <target>
-
-# For specific file/directory
-git diff -- <target>
-```
-
-If no changes are found, read the target file(s) and review the current state.
-
-### 3. Review Focus Areas
-
-Evaluate the code for:
-
-- **Bugs**: Logic errors, off-by-one, null/undefined handling, race conditions
-- **Security**: Injection risks, hardcoded secrets, missing validation, exposed data
-- **Performance**: N+1 queries, unnecessary loops, missing indexes, large payloads
-- **Readability**: Unclear naming, missing context, overly complex logic
-- **Patterns**: Consistency with codebase conventions, DRY violations, proper error handling
-
-### 4. Present Review
-
-Structure the review as:
-
-**Scope:** what was reviewed (files, line count)
-
-**Issues** (grouped by severity):
-- **Critical**: Must fix before merge (bugs, security)
-- **Warning**: Should fix (performance, patterns)
-- **Suggestion**: Nice to have (readability, style)
-
-Each issue includes:
-- File and line reference
-- Description of the problem
-- Suggested fix (code snippet when helpful)
-
-**Summary**: One-line verdict (Approved / Approved with suggestions / Changes requested)
-
-## Notes
-
-- This is a read-only command. It does not modify any files.
-- For a comprehensive branch-level review with ticket context, use `$hxm-wrap-up` instead.
-- Reviews focus on the diff, not the entire file, unless reviewing a file without changes.
+Configure these as MCP servers in your own Codex configuration. This plugin ships no credentials
+and no MCP configuration.
 
 ## Guardrails
 

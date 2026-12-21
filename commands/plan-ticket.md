@@ -1,219 +1,130 @@
 ---
 description: Analyze a ticket and prepare an implementation plan
 argument-hint: <ticket> [--feedback] [--context "additional context"] [--scope <role>] [--peer <session>[,<session>]]
-allowed-tools: [Read, Glob, Grep, Bash(git branch:*), Bash(git checkout:*), Task, AskUserQuestion, EnterPlanMode, ExitPlanMode, ListAgents, SendMessage, mcp__clickup, WebFetch]
+allowed-tools: [AskUserQuestion, Bash(docker ps:*), Bash(git branch:*), Bash(git checkout:*), Bash(lsof -nP -iTCP:*), EnterPlanMode, ExitPlanMode, Glob, Grep, ListAgents, Read, SendMessage, Task, WebFetch, mcp__clickup]
 model: opus
 ---
 
-# Ticket Analysis and Implementation Planning
+# Plan Ticket
 
-Analyzes a ticket from any supported ticket manager (ClickUp by default), retrieves all relevant information, and prepares an implementation plan.
+Read a ticket completely, set up its branch, explore the code and produce an implementation plan the
+user can approve and verify. Write the plan and the questions in the user's language. Tickets are
+read-only.
 
-## Usage
+- `<ticket>`: ClickUp URL or ID (`abc123`, `CU-abc123`). Free text after it is extra context; images
+  pasted with it are part of the specification.
+- `--feedback`: the ticket is already partly implemented and the latest comments are client feedback.
+- `--context`: extra context.
+- `--scope <role>`: the part of the ticket this session plans (`backend`, `frontend`), when other
+  sessions plan the rest. Free text such as "you plan the backend" counts.
+- `--peer <sessions>`: those other sessions. Free text naming a session counts. Discovered when
+  omitted.
 
-```
-/hxm:plan-ticket <ticket> [--feedback] [--context "additional context"] [--scope <role>] [--peer <session>[,<session>]]
-```
+Read the ticket and set up the branch first, then plan: plan mode forbids the branch operations and the
+attachment downloads.
 
-| Argument | Type | Description |
-|----------|------|-------------|
-| `ticket` | string | **Required.** Ticket URL or ID (`abc123`, `CU-abc123`, or full ClickUp URL) |
-| `--feedback` | flag | Ticket already partially implemented; addressing client feedback |
-| `--context` | string | Additional context for the analysis |
-| `--peer` | string | Comma-separated peer sessions planning other parts of the same ticket. Discovered automatically when omitted (step 9) |
-| `--scope` | string | Part of the ticket this session plans (e.g., `backend`, `frontend`). Overrides the detected repository type |
+## 1. Read the whole ticket
 
-```bash
-/hxm:plan-ticket abc123
-/hxm:plan-ticket https://app.clickup.com/t/abc123 --feedback --context "Focus on performance issues mentioned"
-/hxm:plan-ticket abc123 --scope frontend --peer abc123-backend
-```
+- Strip `CU-` and `#` from the ID. When the URL has the form `.../t/<workspace_id>/<task_id>`, pass the
+  workspace ID to every ClickUp call accepting one; without it, try each workspace the server lists
+  until the ticket is found.
+- Fetch the description, every comment and the thread of every comment with replies. A URL with
+  `?comment=<id>` points at the thread the user wants handled: fetch it first. **A decision recorded in
+  a comment or a reply overrides the description**: clients and project managers settle things in
+  threads and rarely update the description. State each override in the plan.
+- Download every image and PDF attachment once, immediately, into a scratch directory outside the
+  repository, and read it. Skip images under about 1 KB and signature or tracking images (`pixel.png`,
+  logos), naming them as skipped. List the ones that failed and ask the user to paste them.
+- Read the linked ClickUp documents.
+- Without the ClickUp MCP server, say so and ask for the ticket content.
 
-## Process
+## 2. Set up the branch
 
-Steps 1 to 3 gather the ticket and set up the branch. They run **before** plan mode, because plan mode forbids the
-branch operations and the attachment downloads they need.
+Do this before anything else, and run the git command as soon as the user answers: deferring it to the
+plan leaves the work on the wrong branch.
 
-### 1. Parse Arguments
+Hexium naming, unless the repository's recent branches follow another scheme: `feat/` or `fix/`, then
+`cu-<ticketId>-<summary>`, all lowercase (some tools such as Orca reject uppercase, and
+macOS's case-insensitive filesystem makes `CU-x` and `cu-x` collide). The summary is
+English, kebab-case, at most 50 characters, and describes what the ticket requires rather than the
+client's title: `feat/cu-abc123-add-user-export-csv`, not `feat/cu-abc123-export-problem`.
 
-1. Extract the ticket identifier from the first positional argument. Manager: ClickUp if the URL contains
-   `clickup.com` or the ID matches ClickUp patterns; default to ClickUp
-2. Parse flags: `--feedback` (boolean), `--context`, `--scope`, `--peer` (list); the last three may be empty
-3. Free text after the ticket is an implicit `--context`, appended to any explicit one. When it states the part
-   this session plans or names another session (e.g., "you plan the backend, talk with `abc123-frontend`"), treat
-   it as `--scope` and `--peer`
-4. Images pasted in the invocation are part of the specification: analyze them with the ticket corpus
-5. Write the plan and the questions in the language the user writes in
+- On `main`, `master`, `develop` or `staging` (never renamed): offer to create the suggested branch,
+  a custom name, or to stay.
+- On a branch carrying the same ticket ID, in any case (`fix/cu-abc123-…`): keep it without asking.
+- On a branch carrying another ticket ID: ask whether it holds several tickets, whether to switch, or
+  whether to continue.
+- On a branch without ticket ID: offer to rename it to the suggested name, keep it, or use a custom
+  name.
 
-### 2. Retrieve Ticket Information
+## 3. Enter plan mode
 
-1. Clean the ID: strip `CU-` and `#` prefixes; extract it from a full URL
-2. With the connected ClickUp MCP server, retrieve the full ticket by ID (title, description, status, priority,
-   attachment metadata) using whichever task-fetch tool it exposes. If comments are not included, also call its
-   task comments tool
-3. **Comment threads:** fetch the thread of every comment with replies using the threaded-comments tool. When the
-   URL carries `?comment=<id>`, fetch that thread first and treat it as the focus of the request. A decision made
-   in a comment or reply overrides the description
-4. **Attachments:** for every image or PDF, request a download link with the server's attachment download
-   capability, fetch it immediately and only once into a scratch directory outside the repository, then read it.
-   If a download fails, list the unreadable attachments and ask the user to paste them
-5. Retrieve linked documents via the server's document capability (may require listing the pages, then fetching
-   each)
+Use `EnterPlanMode` now, unless the ticket raises so many open questions that a clarification round
+(section 6) should come first.
 
-**CRITICAL:** If the MCP server is unavailable, tell the user ticket retrieval failed and ask for the ticket details manually.
+## 4. Analyze and explore
 
-### 3. Check Git Branch
+Compile the ticket corpus chronologically, then extract the requirements, constraints, acceptance
+criteria and open points. Explore the code of the affected area to find the existing patterns and the
+files to change, and say whether another repository (frontend, backend, a sibling service) needs
+changes.
+Use targeted greps and reads; spawn Explore subagents in parallel only when the area spans several
+modules or repositories.
 
-1. Get the current branch with `git branch --show-current`
-2. Prefix: `fix/` for bug/fix tickets, `feat/` for feature/enhancement tickets
-3. Suggested name: `{prefix}CU-{ticketId}-{summary}`. **CRITICAL:** the summary MUST be English (translate if
-   needed), a concise description of what the ticket actually requires (not the possibly unclear client-written
-   title), kebab-case, lowercase, max 50 characters. E.g., `feat/CU-abc123-add-user-export-csv`, not
-   `feat/CU-abc123-export-problem`
-4. **On `main`, `master`, `develop`, or `staging`** (never renamed):
-   - Use `AskUserQuestion` to ask about branch creation:
-     - Create the suggested name / enter a custom name / stay on the current branch (not recommended)
-   - If accepted, **execute immediately** `git checkout -b <branch-name>`
-5. **On another branch**, extract any ticket ID from its name, case-insensitively (e.g., `CU-abc123`, or
-   `cu-abc123` in `fix/cu-abc123-account-invoice`):
-   - **Same ticket ID:** keep the branch silently. Never ask about renaming, whatever the case or the rest of the name
-   - **Different ticket ID:**
-     - Use `AskUserQuestion` to ask the user for context:
-       - Multiple tickets in this branch? / Mistake, should we switch branches? / Continue anyway?
-     - If the user wants to switch, **execute immediately**
-   - **No ticket ID:**
-     - Use `AskUserQuestion` to ask about renaming:
-       - Rename to the suggested name / keep the current name / enter a custom name
-     - If accepted, **execute immediately** `git branch -m <new-name>`
+With `--feedback`: focus on the latest comments, separate what is already done from what changes, tell
+bug fixes from modifications and new requirements, and find the files and tests of the first
+implementation.
 
-**CRITICAL:** Execute branch operations immediately after user confirmation, before entering plan mode and before any other analysis or questions. Never defer them to the implementation plan.
+## 5. Coordinate with peer sessions
 
-### 4. Enter Plan Mode
+Skip when no other session plans this ticket.
 
-**CRITICAL:** If not already in plan mode, use `EnterPlanMode` now. All subsequent work happens within plan mode.
-When the ticket already raises many open questions, a clarification round (rules of step 10) may happen before entering plan mode.
+- Peers come from `--peer`, otherwise from `ListAgents`: the sessions whose name starts with the ticket
+  ID, this one excluded. Exchange with them through `SendMessage`.
+- A peer's role comes from its name suffix: `backend`, `back`, `api`, `server` or `frontend`, `front`,
+  `app`, `client`.
+- **The backend session leads**, because it owns the contract. Without a backend participant, ask the
+  user once who leads.
+- The lead sends the scope split and a draft contract (endpoints, payloads, fields, events), owns every
+  question concerning more than one scope (asks the user once, relays the answers), and notifies the
+  peers of any change, including ticket updates during planning.
+- A peer sends its needs, reviews the contract, forwards cross-cutting questions to the lead, and asks
+  the user only about decisions confined to its scope.
+- Plan once the contract is agreed. A peer that does not answer is marked as not having confirmed it.
 
-### 5. Detect Repository Type
+## 6. Clarify
 
-Detect from the codebase:
+Do not plan while critical information is missing. Ask one decision per question, with shared facts in
+a short preamble, at most two lines per question, and a recommended option when there is one. For a
+`fix/` ticket, an option changing behavior beyond the reported bug (visible to every user, every
+document, existing data) is asked about, with the least disruptive option recommended: a bug fix must
+stay minimal. With peers, only the lead asks cross-cutting questions.
 
-- **Backend:** `composer.json` with Laravel dependencies, `artisan`, `app/Http/Controllers`, `routes/api.php` or
-  `routes/web.php`; Python: `requirements.txt`, `pyproject.toml`, Django/FastAPI patterns
-- **Frontend:** `package.json` with React, Vue, Angular or similar, `src/components` or `src/pages`,
-  `vite.config.*`, `next.config.*`, `nuxt.config.*`, `tailwind.config.*`, `postcss.config.*`
-- **Fullstack:** both patterns present, or a monorepo with separate packages
+## 7. The plan
 
-Store the type for step 7. `--scope`, when set, replaces the detected type.
+- Ticket summary (title, URL, key requirements), with the comment overrides.
+- Approach, files to create or change, ordered steps, testing strategy.
+- **Verification prerequisites**, so the user approves them with the plan instead of being interrupted
+  later:
+  - the stack to start, detached so it survives the session (`sail up -d`), its current state and the
+    checkout it mounts; when switching it to this worktree needs an interactive or shared command
+    (e.g. `make worktree`), name the command as a user action; when it must be started, whether every
+    port it publishes is free (projects share the same defaults, see /hxm:conventions), naming
+    what holds a taken one;
+  - the test accounts and data to seed, and how (seeder, factory, tinker);
+  - the local HTTP calls to run, which need approval;
+  - any throwaway probe script, in the scratch directory, never in the repository;
+  - any browser automation needed, and whether it is connected now;
+  - ports, services and credentials taken from `.env.example`, `docker-compose.yml` or project memory,
+    never from `.env*` files.
+- Risks, including every user-visible change outside the reported bug.
+- Other repositories: what they need and the contract between them, or "None". When the invocation
+  asked about it, answer first in the summary.
+- With `--feedback`: a feedback summary, each item marked as fix or enhancement.
+- With peers: an "Agreed contract" section identical in every peer's plan, stating who confirmed it,
+  and an "Out of scope" section. A plan concluding this scope has nothing to implement is valid.
 
-### 6. Analyze Ticket Corpus
-
-1. Compile: ticket description, all comments with threaded replies (chronological), linked documents, downloaded
-   attachments and pasted images
-2. When a comment or reply records a decision that differs from the description, the comment wins; state the
-   override in the plan
-3. Identify functional requirements, technical constraints (technologies, patterns, limitations) and acceptance
-   criteria
-4. Note ambiguities and missing information
-
-**With `--feedback`:**
-- Focus on the most recent comments containing client feedback
-- Identify what is already implemented vs what needs changes
-- Distinguish bug fixes, requested modifications and new requirements
-- Prioritize feedback items by severity and impact
-
-### 7. Scope-Specific Analysis
-
-By repository type:
-
-- **Backend:** API endpoints, database changes, services, business logic; affected files and modules; data models, migrations, validation rules
-- **Frontend:** UI components, state management, user interactions; affected views, components, assets; UX flow, accessibility, responsive design
-- **Fullstack:** both sides; cross-cutting concerns (authentication, logging, caching); integration points
-
-### 8. Explore Codebase
-
-1. Use the Task tool with `subagent_type=Explore` to:
-   - Find existing patterns related to the requirements
-   - Identify files and modules to modify
-   - Understand the current architecture of the affected area
-2. Document the findings relevant to the implementation
-
-**With `--feedback`:** also identify files modified in the initial implementation and existing tests that may need updates.
-
-### 9. Coordinate with Peer Sessions
-
-Skip when no peer session is involved.
-
-1. **Find the peers:**
-   - Use the sessions given by `--peer`. When empty, call `ListAgents` and keep the sessions whose name
-     starts with the ticket ID (case-insensitive), excluding this session
-   - Infer each peer's role from its name suffix: `backend`, `back`, `api`, `server` → backend; `frontend`,
-     `front`, `app`, `client` → frontend
-2. **Lead:** the session whose scope is backend. If no participant has a backend scope, ask the user once which session leads
-3. **Lead:**
-   - Send each peer the scope split and a draft contract (endpoints, payloads, fields, events)
-   - Own every question concerning more than one scope: collect the peers' cross-cutting questions, ask the user
-     once, relay the answers
-   - Keep the agreed contract as the source of truth; notify the peers of any change, including when the ticket is updated during planning
-4. **Peers:**
-   - Send the lead this scope's needs and review the draft contract
-   - Never ask the user a cross-cutting question; forward it to the lead
-   - Ask the user directly only about decisions confined to this scope
-5. Wait for the peers to agree on the contract before preparing the plan. If a peer does not answer, continue and
-   mark the contract as not confirmed by that peer in the plan
-
-Use `SendMessage` for every exchange with a peer.
-
-### 10. Ask Clarifying Questions
-
-If ambiguities or missing information were identified:
-
-1. Use `AskUserQuestion` to gather clarification
-2. One decision per question, specific and actionable
-3. Put shared facts in a short preamble; keep each question's description to two lines or less
-4. Offer reasonable default options when possible, with a recommended one
-
-With peers, only the lead asks cross-cutting questions (step 9).
-
-**CRITICAL:** Do not proceed to planning if critical information is missing. Gather all clarifications first.
-
-### 11. Prepare Implementation Plan
-
-Include:
-
-1. **Ticket Summary:** title, URL, key requirements
-2. **Overview:** brief summary of the ticket and its goals
-3. **Technical Approach:** high-level strategy
-4. **Files to Modify/Create:** affected files with brief descriptions
-5. **Implementation Steps:** ordered tasks with dependencies
-6. **Testing Strategy:** how the implementation will be verified
-7. **Verification Prerequisites:** everything verification needs, listed so the user approves it with the plan:
-   - The stack to start, detached so it survives the session (e.g., `sail up -d`, not `sail up`)
-   - The test accounts and data to seed, and how (seeder, factory, tinker command)
-   - The local HTTP calls to run (URL and method), which need approval
-8. **Risks and Considerations:** potential issues and mitigations
-
-**With `--feedback`:** add a "Feedback Summary" section listing each feedback item, marking fixes vs enhancements, referencing the original implementation where relevant.
-
-**With peers:**
-- Add an "Agreed Contract" section, identical in every peer's plan, stating which peers confirmed it
-- Add an "Out of Scope" section listing what each peer handles
-- A plan concluding that this scope has nothing to implement is valid
-
-### 12. Propose Plan
-
-1. Write the plan to the plan file
-2. Use `ExitPlanMode` to present the plan for user approval
-3. End with a **Next steps** line: verify the implementation, then `/hxm:commit-atomic` (with `--push` or
-   `--pr`) or `/hxm:create-pr`. Propose these commands; never run them
-
-## Output
-
-1. A ticket summary of the retrieved information
-2. Clarifying questions (if needed)
-3. A structured implementation plan ready for approval, including its verification prerequisites
-4. A closing "Next steps" line proposing verification, commit and pull request commands
-
-## Notes
-
-- Tickets are read-only; modifications require explicit user request
-- The backend session leads by default when peers are involved
+Write the plan to the plan file and present it with `ExitPlanMode`.
+End with a **Next steps** line, proposed and never run: verify, then `/hxm:commit-atomic` with
+`--push` or `--pr`, or `/hxm:create-pr`; `/hxm:handoff` when another repository needs
+changes and no peer session handles them.

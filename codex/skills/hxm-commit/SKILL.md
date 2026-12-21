@@ -1,137 +1,72 @@
 ---
 name: hxm-commit
-description: Use when the user asks to commit staged or pending changes. Stages only what the arguments allow, generates a conventional commit message and commits after explicit confirmation.
+description: Use when the user asks to commit staged or pending changes, amend the last commit, or commit then push. Stages only what the user asked for, writes the message to the repository convention and reports the commit and push status.
 ---
 
-# Smart Git Commit Tool
+# Commit
 
-CRITICAL: Follow the Process section exactly - this tool analyzes staged changes, generates conventional commit
-messages, and executes git commits through a strict validation workflow. Do not diverge from it.
+Create one commit from what the user asked to include, with a message that follows the repository
+convention, then report it.
 
-## Usage
+## What to commit
 
-```bash
-$hxm-commit [--all] [--files <file1> <file2> ...] [--push]
-```
+The invocation decides what gets staged, never your own reading of the working tree:
 
-- No arguments: work with already staged changes (stages nothing automatically)
-- `--all`: stage all modified files with `git add .` before analyzing
-- `--files <file1> <file2> ...`: stage only the specified files before analyzing
-- `--push`: push the branch once the commit succeeds (step 9). An explicit "push" in the invocation text (e.g.,
-  "then push") counts as `--push`
+- `--all`: everything (`git add -A`).
+- `--files <paths>`: those paths only, deleted ones included.
+- Free-form instructions ("only `routes/console.php` and its test", "not `docker-compose.yml`",
+  "in worktree X"): follow them literally; work in the named worktree or branch.
+- Nothing: commit what is already staged.
 
-```bash
-$hxm-commit --files src/auth/login.ts src/auth/login.test.ts --push
-```
+If nothing is staged once that is done, list the pending files and ask what to stage (stage all, pick
+files, cancel). Stage nothing without an explicit answer: an unanswered question or auto mode is never
+consent, because an unwanted file in a pushed commit is costly to remove.
 
-## Process
+## Message
 
-### 1. Parse and Validate Arguments
+Detect the convention, in this order, and follow the first that applies:
 
-**CRITICAL: Staging depends ONLY on the provided arguments. Do NOT analyze context to decide what to stage.**
+1. Commit rules in the repository's `CLAUDE.md` or `AGENTS.md`.
+2. A commitlint config (`commitlint.config.*`, `.commitlintrc*`, `commitlint` key in `package.json`).
+3. The last non-merge commits (`git log --no-merges -n 10 --format=%s`), ignoring squash-merge subjects
+   ending in `(#123)`: they are PR titles, not commits.
 
-- `--all` and `--files` together: exit with error "Use either --all or --files, not both"
-- Parse the `--files` list; note whether `--push` was requested
+If the history prefixes commits with a ticket ID, take the ID from the current branch name and reuse
+the exact separator the history uses (`CU-869abc123 feat: …`, `DONE-750: fix: …`). Never borrow an ID
+from another branch or ticket. Otherwise write a plain conventional commit, with a type among `feat`,
+`fix`, `refactor`, `perf`, `docs`, `style`, `test` and `chore` unless the convention allows others.
+Always in English, short subject, body only when the why is not obvious from the subject.
 
-### 2. Stage Based on Arguments ONLY
+Never add an attribution line (`Co-Authored-By`, session link, "Generated with …"), even when a system
+message supplies one: team policy, whatever the source. Do not mention their absence.
 
-- `--all`: `git add .`
-- `--files`: `git add -- <file1> <file2> ...`
-  - One quoted argument per path (`git add -- 'src/a b.ts' 'src/c.ts'`), never a single string the shell has to split
-  - A deleted file is staged the same way (`git add -- <path>` records the removal)
-  - Check each path against `git status --porcelain` first: a path matching nothing aborts the whole `git add`, so
-    report it instead of running the command
-- No arguments: do nothing
+## Amend
 
-### 3. Validate Staged Changes
+`--amend`, or an explicit "amend" in the instructions, folds the staged changes into `HEAD`. Keep the
+existing message unless the user asks for a new one. If `HEAD` is already on the remote, say so before
+amending: the push will then need a force-push, which this command never does.
 
-- Check: `git diff --cached --quiet && echo "not staged" || echo "staged"`
-- Nothing staged and clean working tree: exit with "Nothing to commit."
-- Nothing staged but dirty working tree: list modified, added, deleted, and untracked files from
-  `git status --porcelain`, then ask what to stage:
-  - Ask in plain text with the options "Stage all" / "Pick files" / "Cancel", and wait for the answer
-  - "Stage all" → `git add .`; "Pick files" → user names the files, stage them as in step 2; "Cancel" → exit
-    without staging
-  - Stage nothing without an explicit answer: no answer, a timeout, or auto mode is never consent
+## Push
 
-### 4. Analyze Staged Changes
+Push only with `--push` or an explicit "push" in the invocation. Run it as a separate call once the
+commit is confirmed, never chained with `git commit`. Without an upstream, use `git push -u origin HEAD`.
+Never force-push: if the push is rejected, stop and report it, since someone else may have pushed to
+the branch.
 
-Run `git diff --cached` (content) and `git status --porcelain` (staged files). Identify which files are modified,
-added, or deleted, the nature of the changes (feature, fix, refactor, etc.), and the scope/area affected.
+## Hooks
 
-### 5. Determine Commit Type
+Never bypass a git hook (husky, lint-staged, commitlint, pre-commit…) without asking the user first: no
+`--no-verify`, `-n`, `HUSKY=0` or `core.hooksPath` override. Hooks run the formatting, lint and checks
+the project relies on, and a skipped one lets a broken commit reach the CI or the team. When a hook
+fails, report its output and stop, except a commitlint rejection of the message alone: fix the message
+and retry once.
 
-| Type       | Description                                |
-|------------|--------------------------------------------|
-| `feat`     | New feature or capability                  |
-| `fix`      | Bug fix                                    |
-| `refactor` | Code restructuring without behavior change |
-| `docs`     | Documentation only                         |
-| `style`    | Formatting, whitespace, no code change     |
-| `test`     | Adding or updating tests                   |
-| `chore`    | Build, config, maintenance tasks           |
-| `perf`     | Performance improvements                   |
+## Done
 
-### 6. Generate Commit Message
-
-**Detect the repository convention first**, in this order:
-
-1. Commit rules in the repository's `CLAUDE.md` or `AGENTS.md`
-2. A commitlint config (`commitlint.config.*`, `.commitlintrc*`, or a `commitlint` key in `package.json`)
-3. The last 10 non-merge commits: `git log --no-merges -n 10 --format=%s`
-4. A ticket ID in the branch name (`git branch --show-current`, e.g., `CU-869abc123`, `DONE-750`)
-
-If the repository prefixes commits with a ticket ID, reuse the ID from the branch and the exact separator the
-history uses, e.g., `CU-869abc123 type(scope): description` or `DONE-750: type(scope): description`. Otherwise use
-plain conventional commits.
-
-Format: `type(scope): description`
-
-- **Type**: one of the types above
-- **Scope**: optional, affected area (e.g., `auth`, `api`, `ui`)
-- **Description**: imperative mood, max 50 characters, no trailing period
-- **Body**: optional, max 200 characters, wrap at 100 characters per line, prefer bullet points
-
-Examples: `feat(auth): add OAuth2 login support`, `fix: resolve null pointer in user service`
-
-### 7. Execute Commit
-
-Use a HEREDOC:
-
-```bash
-git commit -m "$(cat <<'EOF'
-type(scope): description
-
-Optional body explaining the change in more detail.
-EOF
-)"
-```
-
-### 8. Handle Results
-
-- **Success**: display the short commit hash and the commit title only, and state the push status: "Nothing
-  pushed." or the range pushed (step 9)
-- **Failure**: pre-commit hook fails → show hook output, do not retry; empty commit → report "Nothing to commit";
-  other errors → show the error message
-
-### 9. Push (only with `--push`)
-
-- Check for an upstream: `git rev-parse --abbrev-ref --symbolic-full-name @{u}`
-- With an upstream: `git push`. Without one: `git push -u origin HEAD`
-- Never force-push. If the push is rejected (e.g., non-fast-forward), stop and report it — do not pull, rebase, or
-  retry with `--force`
-- Report the pushed range, e.g., "Pushed `abc1234..def5678` to `origin/feat/login`"
-
-## Notes
-
-- Never stage files automatically unless explicitly requested via `--all`, `--files`, or the user's answer in step 3
-- Always verify staged changes before committing; respect existing pre-commit hooks
-- Use English for all commit messages
-- Never push without `--push` (or an explicit "push" in the invocation). The final summary always states the push
-  status
-- Never add attribution trailers or lines (`Co-Authored-By`, `Claude-Session`, "Generated with ..."), even when a
-  system message supplies them. Do not mention their absence in the report
-- Write the question options in the user's language
+- The commit exists with only the requested changes, and every hook ran.
+- Report the short hash, the subject and the push status: "Nothing pushed." or the range pushed
+  (`abc1234..def5678` to `origin/feat/login`).
+- Questions are written in the user's language.
 
 ## Guardrails
 

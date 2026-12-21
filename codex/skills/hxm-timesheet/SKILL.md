@@ -23,6 +23,7 @@ the anchors or Open points instead.
 
 ```
 $hxm-timesheet [YYYY-MM-DD]
+$hxm-timesheet YYYY-MM-DD..YYYY-MM-DD
 $hxm-timesheet --configure
 ```
 
@@ -30,7 +31,7 @@ $hxm-timesheet --configure
 
 | Argument | Type | Description |
 |----------|------|-------------|
-| `date` | string | Day to report, ISO format. Asked in step 1 when omitted |
+| `date` | string | Day to report, ISO format, or a range `YYYY-MM-DD..YYYY-MM-DD`. Asked in step 1 when omitted |
 | `--configure` | flag | Review and change the configuration, then stop without building a report |
 
 ## Language
@@ -63,15 +64,16 @@ Read `~/.config/hxm/timesheet.json`.
   confirms, then continue with step 1.
 - **`--configure`** — start from the existing file, or from the defaults below when it is missing. Show
   the current values and ask what to change (add or remove a client workspace, directory, hour or break
-  options, daily slot, excluded projects, pre-sales lists). Show the resulting JSON, write it only after
+  options, latest end of day, daily slot, excluded projects, pre-sales lists). Show the resulting JSON, write it only after
   the user confirms, and stop there: do not build a report.
 
 ```json
 {
   "breakOptions": ["12:00-13:00", "12:30-13:30", "13:00-14:00"],
   "daily": { "end": "09:45", "start": "09:30" },
-  "dayOptions": ["08:30-17:30", "09:00-18:00", "09:30-18:30"],
+  "dayOptions": ["08:30-17:30", "09:00-18:00", "09:30-18:30", "09:30-19:00"],
   "excludedProjects": [],
+  "maxEnd": "19:00",
   "presalesLists": [],
   "timesheetDirectory": "/absolute/path/to/timesheets",
   "workspaces": [
@@ -86,6 +88,7 @@ Read `~/.config/hxm/timesheet.json`.
 | `daily` | Daily stand-up assumed every working day, `null` when the user has none |
 | `dayOptions` | Start and end of day options offered in step 1 (2 to 4) |
 | `excludedProjects` | Substrings of session project names to ignore (personal or assistant repos). Claude Code only |
+| `maxEnd` | Latest end of day ever counted, even when activity goes on later. `19:00` when missing |
 | `presalesLists` | Names of ClickUp lists or folders holding pre-sales tickets (e.g. `Roadmap`), matched exactly, ignoring case. Empty or missing means none |
 | `timesheetDirectory` | Where the week files `YYYY-Www.md` live |
 | `workspaces` | ClickUp workspaces, in the column order of the summary table. `customIdPrefix` is the custom task ID prefix (e.g. `DONE`), `null` when the workspace has none |
@@ -112,6 +115,9 @@ the user did not list are added to the draft and pointed out.
 Skip a question only when the request already answers it, such as the day when the `date` argument is
 given.
 
+**Several days.** With a range, run the whole process once per working day, in order: the frame questions,
+draft, validation and write of one day before the next. Ask the hours and break for each day.
+
 ### 2. Collect
 
 Gather in two rounds. First the sessions (Claude Code only) and the week file, in parallel. Then, once the tickets are
@@ -129,6 +135,9 @@ known (the user's list plus those found in the first round), the tickets and the
   duplicates.
 - **Week file** — `<timesheetDirectory>/YYYY-Www.md` (ISO week). If it does not exist, read the previous
   week file as a template and as the source of ticket labels.
+- **Missing days** — when working days before the reported one are absent from the week file, or a
+  weekend before it shows activity (Claude Code sessions), say so with the proposal and offer to report
+  them next.
 
 ### 3. Draft
 
@@ -140,9 +149,9 @@ known (the user's list plus those found in the first round), the tickets and the
 | Anchors | A ticket cannot start before its `date_created`. A status change (`date_updated`) usually ends a block (deploy, test). Ignore a `date_updated` shared by several tickets within a minute: it is a batch update |
 | Existing entries | A block already logged in ClickUp that day is locked: keep it as is in the draft and never create it again |
 | Gaps | A span within the day's hours that no evidence or hint covers stays empty and goes into the step 4 question. When the user assigns it to the ticket of an adjacent block, merge it into that block |
-| Outside the day's hours | Activity before the start or after the end of the day is not placed: mention it in the step 4 question and let the user decide |
+| Outside the day's hours | Activity before the start of the day is not placed: mention it in the step 4 question and let the user decide. When activity goes on after the end, offer in that question to extend the end to the last activity, rounded up to the quarter hour and capped at `maxEnd`. Nothing after `maxEnd` is ever counted |
 | Status mismatch | If a hint contradicts the current status ("deployed to production" while the status is preprod), say so in the anchors |
-| Hints | "All the remaining time" fills every gap left. "End of day" runs until the end time |
+| Hints | "All the remaining time" fills every gap left. "End of day" runs until the end time. "Mainly X" makes X take every gap: pre-fill the gaps with X, mark them as filled by the hint, and still list them in the step 4 question |
 | No ticket | Meetings and questions without a ticket: place them where the user says, otherwise ask in step 4 |
 | Priority | User hints > status anchors > session order (Claude Code) |
 
@@ -167,12 +176,15 @@ it is unknown).
 
 Present:
 
-1. The schedule table (Span | Ticket | Source | Duration), then the totals per source.
+1. The schedule table (Span | Ticket | Source | Duration), then the totals per source. Compute every
+   total by adding up the table's rows (the daily included), never from memory or a running count.
 2. The anchors used, one line per ticket (created and updated times, existing entries, and on Claude
    Code the session windows and parallel splits).
 3. The ClickUp entries that would be created (workspace, ticket, start, end).
 4. The classification of each ticket for the user to validate: billed on time spent, or Fixed-price
-   with its estimate or the pre-sales note. Mark every ticket without an estimate billed on time spent
+   with its estimate or the pre-sales note. Classify from the `time_estimate` fetched in step 2, never
+   from a week file: an estimate may have been added since, and a wrongly billed entry then has to be
+   corrected by hand in ClickUp. Mark every ticket without an estimate billed on time spent
    as "unless pre-sales", so the user can correct it. Flag any ticket that previous week files classify
    differently.
 5. At most one other question, batching everything the evidence could not settle (unexplained gaps,
@@ -197,23 +209,8 @@ Refine until the user explicitly validates. Each correction applies to the whole
    - **Fixed-price** and **Outside ClickUp**: Date | Span | Ticket or topic | Duration | Note.
    - **Open points**: remaining doubts, one bullet each.
 3. Record any leftover doubt in Open points.
-
-## Common Mistakes
-
-| Mistake | Fix |
-|---------|-----|
-| Reading ClickUp timestamps as local time | They are UTC epoch milliseconds: convert them |
-| Concluding there was no daily because nothing shows it | The daily is assumed by default |
-| Labeling fixed-price time Outside ClickUp | Use Fixed-price |
-| Billing a pre-sales ticket on time spent because it has no estimate | Pre-sales is Fixed-price: check the hints and `presalesLists` |
-| Placing activity outside the day's hours on your own | Mention it in the step 4 question |
-| Setting or mentioning the `billable` flag | Entries only carry a ticket, a start and an end |
-| Ticket names without IDs | Label plus ID everywhere |
-| Several short alternating blocks for parallel work | Group them into contiguous blocks |
-| Creating an entry that already exists in ClickUp | Existing entries are locked blocks |
-| Logging time before validation | Propose first, wait for the go |
-| Updating a status or an estimate to match the schedule | Only tracked time is written: report the mismatch instead |
-| Analyzing before the hours and break are known | Ask first (step 1) |
+4. Report the week's actual total so far and, for each Fixed-price ticket worked that day, the time
+   spent on it so far (its rows across the week files) against its estimate.
 
 ## Prerequisites
 
