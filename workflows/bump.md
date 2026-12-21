@@ -20,6 +20,10 @@ Do not run in plan mode: say "This command cannot run in plan mode. Exit plan mo
 Stop if the working tree is dirty or if there is no commit since the last version tag: a release must
 contain exactly what is committed.
 
+Release from the default branch (`main`), once the feature PRs are merged: the tag marks a released
+state of `main`, and a bump carried by a PR leaves the PR without its tag, which the version
+consistency check rejects. On any other branch, stop and say so.
+
 ## Version and level
 
 - `--major`, `--minor` or `--patch` force the level. Otherwise (`--auto` or no argument) derive it from
