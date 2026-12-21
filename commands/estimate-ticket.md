@@ -5,137 +5,47 @@ allowed-tools: [Read, Glob, Grep, Bash(git branch:*), mcp__clickup]
 model: sonnet
 ---
 
-# Ticket Effort Estimation
+# Estimate Ticket
 
-Analyzes a ClickUp ticket and provides a structured estimation of complexity, effort, risks and dependencies.
+Size a ClickUp ticket: what it requires, how complex it is, a time range, and the risks behind the
+range. Read-only: change no file and do not update the ticket. Free text after the ticket is extra
+context (team familiarity, ongoing refactors); images pasted with it are part of the ticket.
 
-## Usage
+## Read the ticket
 
-```
-/hxm:estimate-ticket <ticket> [--context "additional context"]
-```
+Read it as /hxm:plan-ticket does: workspace ID from the URL passed to every ClickUp call (or
+each workspace tried in turn), description, every comment and threaded reply (**a decision in a
+comment overrides the description**), image and PDF attachments downloaded once into a scratch
+directory outside the repository and read, linked documents. Also read its list, tags, custom fields
+and subtasks. Without the ClickUp MCP server, ask for the ticket content and continue.
 
-| Argument | Type | Description |
-|----------|------|-------------|
-| `ticket` | string | **Required.** Ticket URL or ID (`abc123`, `CU-abc123`, full ClickUp URL) |
-| `--context` | string | Additional context for the estimation (e.g., team familiarity, ongoing refactors) |
+Look for up to ten similar completed tasks in the same list or project (tags, title keywords) and
+use their scope to calibrate.
 
-```bash
-/hxm:estimate-ticket https://app.clickup.com/t/abc123
-/hxm:estimate-ticket CU-abc123 --context "Team is unfamiliar with the payment module"
-```
+## Map it onto the code
 
-## Process
+When a codebase is open, check the areas the ticket touches: whether they exist, how large they are,
+whether patterns exist to follow. **Before counting a work item as to build (endpoint, list, field,
+component), check it does not already exist**: grep its routes, consumers and the API schema. Mark
+each item **verified** or **assumed**: estimates inflated by work that already exists are the most
+common error. Check for an existing branch (`git branch -a --list '*<ticketId>*'`).
 
-### 1. Parse Arguments
+## The estimate
 
-1. First positional argument is the ticket identifier; clean it: strip `CU-` and `#` prefixes, extract the ID from a URL (`clickup.com/t/<id>`). When the URL has the form `.../t/<workspace_id>/<task_id>`, keep `<workspace_id>` and pass it to every ClickUp MCP call accepting a workspace ID. Without one, if the server reports several workspaces, retry with each workspace it lists until the ticket is found.
-2. Parse `--context`. Free text after the ticket is an implicit `--context`, appended to any explicit one.
-3. Images pasted in the invocation are part of the ticket: analyze them with the ticket corpus.
+- Ticket, list and priority; what it requires in two or three sentences.
+- Work items, each **verified** or **assumed**; what already exists is listed as such, never counted.
+- Complexity, with scope, technical depth, requirements clarity and testing effort:
 
-### 2. Retrieve Ticket Information
+  | Level | Typical range |
+  |-------|---------------|
+  | Simple: one area, clear, existing patterns | 1h–4h |
+  | Medium: a few areas, some new logic | 4h–12h |
+  | Complex: several areas, some ambiguity, new patterns or integrations | 12h–30h |
+  | Very complex: cross-cutting, architectural, highly ambiguous | 30h+ |
 
-With the connected ClickUp MCP server:
+- Optimistic, realistic and pessimistic times, with a short justification.
+- Risks with their time impact, dependencies and blockers, and up to three recommendations (clarify X
+  first, split the ticket).
 
-1. Fetch the ticket by ID (title, description, status, priority, tags, custom fields, subtasks) with whichever task-fetch tool the server exposes. If comments are not included, also call its task-comments tool.
-2. **Comment threads:** fetch the thread of every comment that has replies with the threaded-comments tool. If the URL carries `?comment=<id>`, fetch that thread first. A decision in a comment or reply overrides the description.
-3. **Attachments:** for every image or PDF, request a download link via the attachment download capability, fetch it immediately and only once into a scratch directory outside the repository, then read it. On failure, list the unreadable attachments and ask the user to paste them. Skip images under about 1 KB and email-signature or tracking images (`pixel.png`, logos): name them as skipped.
-4. **Linked documents:** retrieve via the document capability (list pages, then fetch each page).
-5. Use the list-info capability to understand the project context.
-
-**If the MCP server is unavailable:** tell the user retrieval failed, ask for the ticket details manually, then continue the estimation with them.
-
-### 3. Gather Related Context
-
-1. Use the search capability to find similar completed tasks in the same list or project (similar tags or title keywords). Limit to 5-10 results.
-2. Note comparable past tasks and their apparent scope (description length, subtask count, comments volume) to calibrate the estimate.
-
-### 4. Lightweight Codebase Assessment
-
-**Only if a codebase is available in the current working directory:**
-
-1. Detect repository type:
-   - Backend: `composer.json`, `artisan`, `requirements.txt`, `pyproject.toml`, `go.mod`
-   - Frontend: `package.json`, `src/components/`, `vite.config.*`, `next.config.*`
-   - Fullstack: both
-2. If the ticket mentions specific areas (modules, files, features), use `Glob` and `Grep` to check whether they exist, how many files the affected area holds, and whether patterns exist to follow or new ones must be established.
-3. Check for an existing branch for this ticket: `git branch -a --list "*CU-<ticketId>*"`
-4. Before counting a work item as to build (endpoint, list, field, component), check it does not already exist: grep its routes, consumers and the API schema. Mark each work item **verified** (checked in the code) or **assumed**.
-
-### 5. Analyze and Estimate
-
-**Complexity factors:**
-- Scope breadth: how many codebase areas are affected?
-- Technical depth: new patterns, integrations or architectural changes?
-- Requirements clarity: well-defined or ambiguous?
-- Dependencies: external systems, APIs or other tickets?
-- Testing effort: unit, integration, E2E?
-- Risk level: what could go wrong, what are the unknowns?
-
-**Calibration:** use similar past tasks as reference points; factor in whether the work follows or diverges from codebase patterns; incorporate `--context`.
-
-### 6. Present Estimation
-
----
-
-**Ticket:** `<ticket-title>` (`CU-<ticket-id>`)
-**List:** `<list-name>`
-**Priority:** `<priority>`
-
-#### Summary
-
-_2-3 sentences on what the ticket requires, from a technical perspective._
-
-#### Work Items
-
-_Bulleted work items, each marked **verified** or **assumed** (step 4); what already exists is listed as such, never counted as work._
-
-#### Complexity: **Simple** | **Medium** | **Complex** | **Very Complex**
-
-| Factor | Assessment |
-|--------|------------|
-| Scope | _How many areas affected_ |
-| Technical depth | _New patterns vs existing patterns_ |
-| Requirements clarity | _Clear / Somewhat clear / Ambiguous_ |
-| Testing effort | _Low / Medium / High_ |
-
-#### Time Estimate
-
-| Scenario | Estimate |
-|----------|----------|
-| Optimistic | _Xh (best case, no surprises)_ |
-| Realistic | _Xh-Yh (expected)_ |
-| Pessimistic | _Yh-Zh (if complications arise)_ |
-
-_Brief justification for the range._
-
-#### Key Risks and Uncertainties
-
-_Bulleted; each item states the risk and its potential time impact. "No significant risks identified." if none._
-
-#### Dependencies and Blockers
-
-_Bulleted external dependencies, other tickets, preconditions. "No dependencies identified." if none._
-
-#### Recommendations
-
-_Optional. 1-3 actionable suggestions to reduce risk or effort (e.g., "Clarify the expected behavior for edge case X before starting", "Consider splitting into two tickets")._
-
----
-
-## Complexity Scale Reference
-
-| Level | Description | Typical Range |
-|-------|-------------|---------------|
-| **Simple** | Single area, clear requirements, follows existing patterns, minimal testing | 1h - 4h |
-| **Medium** | Few areas, mostly clear requirements, some new logic, moderate testing | 4h - 12h |
-| **Complex** | Multiple areas, some ambiguity, new patterns or integrations, significant testing | 12h - 30h |
-| **Very Complex** | Cross-cutting concerns, architectural changes, high ambiguity, extensive testing | 30h+ |
-
-Ranges are guidelines: adjust for codebase size, team context and `--context`.
-
-## Notes
-
-- Read-only: modifies no file, does not update the ticket.
-- Estimates are rough assessments from available information, not commitments.
-- For a full implementation plan, use `/hxm:plan-ticket`.
+The estimate is a rough assessment, not a commitment. For an implementation plan, suggest
+/hxm:plan-ticket.

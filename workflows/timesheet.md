@@ -227,7 +227,8 @@ Present:
 3. The ClickUp entries that would be created (workspace, ticket, start, end).
 4. The classification of each ticket for the user to validate: billed on time spent, or Fixed-price
    with its estimate or the pre-sales note. Classify from the `time_estimate` fetched in step 2, never
-   from a week file: an estimate may have been added since. Mark every ticket without an estimate billed on time spent
+   from a week file: an estimate may have been added since, and a wrongly billed entry then has to be
+   corrected by hand in ClickUp. Mark every ticket without an estimate billed on time spent
    as "unless pre-sales", so the user can correct it. Flag any ticket that previous week files classify
    differently.
 5. At most one other question, batching everything the evidence could not settle (unexplained gaps,
@@ -262,22 +263,3 @@ Refine until the user explicitly validates. Each correction applies to the whole
 3. Record any leftover doubt in Open points.
 4. Report the week's actual total so far and, for each Fixed-price ticket worked that day, the time
    spent on it so far (its rows across the week files) against its estimate.
-
-## Common Mistakes
-
-| Mistake | Fix |
-|---------|-----|
-| Reading ClickUp timestamps as local time | They are UTC epoch milliseconds: convert them |
-| Concluding there was no daily because nothing shows it | The daily is assumed by default |
-| Labeling fixed-price time Outside ClickUp | Use Fixed-price |
-| Billing a pre-sales ticket on time spent because it has no estimate | Pre-sales is Fixed-price: check the hints and `presalesLists` |
-| Placing activity outside the day's hours on your own | Mention it in the step 4 question |
-| Setting or mentioning the `billable` flag | Entries only carry a ticket, a start and an end |
-| Ticket names without IDs | Label plus ID everywhere |
-| Several short alternating blocks for parallel work | Group them into contiguous blocks |
-| Creating an entry that already exists in ClickUp | Existing entries are locked blocks |
-| Logging time before validation | Propose first, wait for the go |
-| Classifying a ticket from a week file | Use the live `time_estimate`: a wrong entry then has to be corrected in ClickUp |
-| Counting time after `maxEnd` | Cap the end of day at `maxEnd` |
-| Updating a status or an estimate to match the schedule | Only tracked time is written: report the mismatch instead |
-| Analyzing before the hours and break are known | Ask first (step 1) |

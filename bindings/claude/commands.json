@@ -21,16 +21,6 @@
     ],
     "model": "haiku"
   },
-  "changelog": {
-    "allowed-tools": [
-      "Read",
-      "Write",
-      "Edit",
-      "Bash(git log:*)",
-      "Bash(git tag:*)"
-    ],
-    "model": "haiku"
-  },
   "commit": {
     "allowed-tools": [
       "Bash(git add:*)",
@@ -49,7 +39,6 @@
   },
   "commit-atomic": {
     "allowed-tools": [
-      "Task",
       "AskUserQuestion",
       "Bash(git add:*)",
       "Bash(git status:*)",
@@ -58,7 +47,6 @@
       "Bash(git reset HEAD:*)",
       "Read",
       "Glob",
-      "Write",
       "Skill",
       "Bash(git log:*)",
       "Bash(git branch:*)",
@@ -67,9 +55,19 @@
       "Bash(git apply:*)",
       "Bash(git push:*)",
       "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/helpers/stage-hunks/stage-hunks.py:*)",
-      "Bash(git show:*)"
+      "Bash(git show:*)",
+      "Bash(git hash-object:*)"
     ],
     "model": "sonnet"
+  },
+  "conventions": {
+    "allowed-tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash(git branch:*)",
+      "Bash(git log:*)"
+    ]
   },
   "create-pr": {
     "allowed-tools": [
@@ -112,83 +110,32 @@
     ],
     "model": "sonnet"
   },
-  "explain": {
-    "allowed-tools": [
-      "Read",
-      "Grep",
-      "Glob"
-    ],
-    "model": "sonnet"
-  },
-  "fix-ci": {
-    "allowed-tools": [
-      "Read",
-      "Grep",
-      "Glob",
-      "Edit",
-      "AskUserQuestion",
-      "Bash(gh pr view:*)",
-      "Bash(gh pr checks:*)",
-      "Bash(gh run view:*)",
-      "Bash(gh run list:*)",
-      "Bash(git fetch:*)",
-      "Bash(git status:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git branch:*)",
-      "Bash(git merge-base:*)",
-      "Bash(git reflog:*)",
-      "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git push:*)",
-      "Bash(sail:*)",
-      "Bash(docker ps:*)"
-    ],
-    "model": "sonnet"
-  },
-  "fix-tests": {
-    "allowed-tools": [
-      "Read",
-      "Grep",
-      "Glob",
-      "Edit",
-      "Bash(sail artisan test:*)",
-      "Bash(sail npm run build:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git branch:*)",
-      "Bash(git merge-base:*)",
-      "Bash(git reflog:*)",
-      "Bash(sail ps:*)",
-      "Bash(docker ps:*)",
-      "Bash(docker inspect:*)"
-    ],
-    "model": "sonnet"
-  },
   "handle-feedback": {
     "allowed-tools": [
-      "Read",
-      "Grep",
-      "Glob",
-      "Edit",
-      "Write",
+      "AskUserQuestion",
+      "Bash(docker ps:*)",
+      "Bash(ffmpeg:*)",
       "Bash(gh api:*)",
+      "Bash(gh pr view:*)",
+      "Bash(git add:*)",
+      "Bash(git branch:*)",
+      "Bash(git commit:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(git branch:*)",
       "Bash(git merge-base:*)",
-      "mcp__clickup",
-      "AskUserQuestion",
-      "ListAgents",
-      "SendMessage",
-      "Bash(gh pr view:*)",
-      "Bash(git status:*)",
-      "Bash(git add:*)",
-      "Bash(git commit:*)",
       "Bash(git push:*)",
+      "Bash(git status:*)",
+      "Bash(lsof -nP -iTCP:*)",
       "Bash(sail:*)",
+      "Edit",
+      "Glob",
+      "Grep",
+      "ListAgents",
+      "Read",
+      "SendMessage",
       "Skill",
-      "Bash(ffmpeg:*)"
+      "Write",
+      "mcp__clickup"
     ],
     "model": "sonnet"
   },
@@ -210,54 +157,57 @@
   },
   "plan-ticket": {
     "allowed-tools": [
-      "Read",
-      "Glob",
-      "Grep",
+      "AskUserQuestion",
+      "Bash(docker ps:*)",
       "Bash(git branch:*)",
       "Bash(git checkout:*)",
-      "Task",
-      "AskUserQuestion",
+      "Bash(lsof -nP -iTCP:*)",
       "EnterPlanMode",
       "ExitPlanMode",
+      "Glob",
+      "Grep",
       "ListAgents",
+      "Read",
       "SendMessage",
-      "mcp__clickup",
-      "WebFetch"
+      "Task",
+      "WebFetch",
+      "mcp__clickup"
     ],
     "model": "opus"
   },
   "rebase": {
     "allowed-tools": [
-      "Read",
-      "Edit",
-      "Bash(git fetch:*)",
-      "Bash(git rebase:*)",
-      "Bash(git status:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git branch:*)",
-      "Bash(git merge-base:*)",
-      "Bash(git reflog:*)",
-      "Bash(git add:*)",
-      "Bash(git push --force-with-lease:*)",
-      "Bash(sail:*)",
-      "Grep",
-      "Glob",
-      "Bash(git commit:*)",
-      "Bash(git reset --soft HEAD~1)",
-      "Bash(git rev-parse:*)",
-      "Bash(git ls-remote:*)",
-      "Bash(git grep:*)",
-      "Bash(git push -u origin HEAD)",
-      "Bash(gh pr view:*)",
-      "Bash(docker ps:*)",
       "Bash(docker inspect:*)",
+      "Bash(docker ps:*)",
+      "Bash(gh api:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr view:*)",
       "Bash(gh run list:*)",
       "Bash(gh run view:*)",
       "Bash(gh run watch:*)",
-      "Bash(gh api:*)",
-      "Bash(gh pr list:*)",
-      "Bash(git reset -q)"
+      "Bash(git add:*)",
+      "Bash(git branch:*)",
+      "Bash(git commit:*)",
+      "Bash(git diff:*)",
+      "Bash(git fetch:*)",
+      "Bash(git grep:*)",
+      "Bash(git log:*)",
+      "Bash(git ls-remote:*)",
+      "Bash(git merge-base:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push -u origin HEAD)",
+      "Bash(git rebase:*)",
+      "Bash(git reflog:*)",
+      "Bash(git reset --soft HEAD~1)",
+      "Bash(git reset -q)",
+      "Bash(git rev-parse:*)",
+      "Bash(git status:*)",
+      "Bash(lsof -nP -iTCP:*)",
+      "Bash(sail:*)",
+      "Edit",
+      "Glob",
+      "Grep",
+      "Read"
     ],
     "model": "sonnet"
   },
@@ -266,11 +216,14 @@
       "Read",
       "Grep",
       "Glob",
+      "Skill",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr diff:*)",
       "Bash(git diff:*)",
-      "Bash(git status:*)",
-      "Bash(git log:*)"
-    ],
-    "model": "sonnet"
+      "Bash(git log:*)",
+      "Bash(git branch:*)",
+      "Bash(git merge-base:*)"
+    ]
   },
   "spec-ticket": {
     "allowed-tools": [
@@ -318,19 +271,6 @@
       "mcp__clickup"
     ],
     "disable-model-invocation": true,
-    "model": "opus"
-  },
-  "wrap-up": {
-    "allowed-tools": [
-      "Read",
-      "Glob",
-      "Grep",
-      "Bash(git log:*)",
-      "Bash(git diff:*)",
-      "Bash(git branch:*)",
-      "Task",
-      "mcp__clickup"
-    ],
     "model": "opus"
   }
 }

@@ -5,137 +5,57 @@ allowed-tools: [Read, Glob, Grep, Task, mcp__clickup, mcp__plugin_figma_figma, W
 model: opus
 ---
 
-# Ticket Specification and Gap Analysis
+# Spec Ticket
 
-Analyzes a ticket from any supported ticket manager (ClickUp by default) and produces a read-only report: the full specification plus what is missing in the codebase to cover every case and goal. It does **not** produce an ordered implementation plan: the user builds their own checklist and iterates in small increments. For a turnkey plan, use `/hxm:plan-ticket`.
+Produce a read-only report on a ClickUp ticket: its complete specification, then what the codebase is
+missing to cover every case. No ordered implementation plan: the user builds their own checklist from
+the report and iterates in small increments; /hxm:plan-ticket is there for a turnkey plan.
+Change no file, update no ticket, run no git action.
 
-## Usage
+- `--feedback`: the ticket is already partly implemented and the latest comments are client feedback.
+- Free text after the ticket, or `--context`, is extra context; images pasted with it are part of the
+  specification.
 
-```
-/hxm:spec-ticket <ticket> [--feedback] [--context "additional context"]
-```
+## Read the ticket
 
-| Argument | Type | Description |
-|----------|------|-------------|
-| `ticket` | string | **Required.** Ticket URL or ID (`abc123`, `CU-abc123`, full ClickUp URL) |
-| `--feedback` | flag | Ticket already partially implemented; addressing client feedback |
-| `--context` | string | Additional context to incorporate into the analysis |
+Read it as /hxm:plan-ticket does: workspace ID from the URL passed to every ClickUp call (or
+each workspace tried in turn), description, every comment and threaded reply, the `?comment=<id>`
+thread first when given, image and PDF attachments downloaded once into a scratch directory outside the
+repository and read, linked documents. **A decision recorded in a comment overrides the description**;
+state each override. Without the ClickUp MCP server, ask for the ticket content and continue.
 
-```bash
-/hxm:spec-ticket abc123
-/hxm:spec-ticket https://app.clickup.com/t/abc123 --feedback --context "Focus on the export flow"
-```
+## Specification
 
-## Process
+Extract exhaustively from the whole corpus:
 
-### 1. Parse Arguments
+- the goal (why) and the functional requirements (what);
+- **every case**: nominal, edge, error, permissions and roles, empty states. This is the basis of the
+  user's checklist, so it is the most thorough section;
+- technical constraints and acceptance criteria;
+- **client-specific work rules**: imposed wording or labels, date and currency formats, naming, process
+  or QA requirements, "never do X". They hide in comments and are the easiest to miss;
+- ambiguities and missing information, listed without asking (the report is read-only).
 
-1. First positional argument is the ticket identifier; clean it: strip `CU-` and `#` prefixes, extract the ID from a URL (`clickup.com/t/<id>`). When the URL has the form `.../t/<workspace_id>/<task_id>`, keep `<workspace_id>` and pass it to every ClickUp MCP call accepting a workspace ID. Without one, if the server reports several workspaces, retry with each workspace it lists until the ticket is found.
-2. Ticket manager: from the URL format, ClickUp by default.
-3. Parse `--feedback` (boolean) and `--context` (string, may be empty). Free text after the ticket is an implicit `--context`, appended to any explicit one.
-4. Images pasted in the invocation are part of the specification: analyze them with the ticket corpus.
+With `--feedback`: focus on the latest feedback, separate what is done from what changes, and tell bug
+fixes from modifications and new requirements.
 
-### 2. Detect Repository Type
+## Design
 
-Store the detected type for later scope-specific analysis:
+When the ticket references a Figma design, read it with the Figma MCP tools and compare it with the
+specification: elements present on one side only, uncovered states or screens, diverging labels. They
+feed the cases and the ambiguities. No design: say "No design provided". Figma MCP unavailable: say so
+and continue.
 
-- **Backend:** `composer.json` with Laravel, `artisan`, `app/Http/Controllers`, `routes/api.php` or `routes/web.php`, Python (`requirements.txt`, `pyproject.toml`, Django/FastAPI patterns)
-- **Frontend:** `package.json` with React/Vue/Angular or similar, `src/components` or `src/pages`, `vite.config.*`, `next.config.*`, `nuxt.config.*`, `tailwind.config.*`, `postcss.config.*`
-- **Fullstack:** both present, or monorepo with separate packages
+## Gap analysis
 
-### 3. Retrieve Ticket Information
+Explore the code of the affected area
+(Explore subagents in parallel when it spans several modules)
+and classify each case and requirement as **covered**, **partially covered** or **missing**, with
+the files involved (`path:line`). With `--feedback`, focus on the requested deltas.
 
-For ClickUp, with the connected MCP server:
+## Done
 
-1. Fetch the ticket by ID (title, description, status, priority, attachment metadata) with whichever task-fetch tool the server exposes. If comments are not included, also call its task-comments tool.
-2. **Comment threads:** fetch the thread of every comment that has replies with the threaded-comments tool. If the URL carries `?comment=<id>`, fetch that thread first and treat it as the focus of the request. A decision in a comment or reply overrides the description.
-3. **Attachments:** for every image or PDF, request a download link via the attachment download capability, fetch it immediately and only once into a scratch directory outside the repository, then read it. On failure, list the unreadable attachments and ask the user to paste them. Skip images under about 1 KB and email-signature or tracking images (`pixel.png`, logos): name them as skipped.
-4. **Linked documents:** retrieve via the document capability (list pages, then fetch each page).
-
-**CRITICAL:** If the MCP server is unavailable, tell the user retrieval failed, ask for the ticket details manually, then continue with them.
-
-### 4. Build the Specification
-
-First core deliverable: share the complete specification. Extract exhaustively from the full corpus (description + comments and threads chronologically + linked documents + attachments + pasted images). When a comment records a decision differing from the description, the comment wins: state the override.
-
-1. **Goal(s):** the "why".
-2. **Functional requirements:** the "what".
-3. **All cases / scenarios:** nominal, edge, error states, permissions/roles, empty states, etc. The most thorough section: it is the basis of the user's checklist.
-4. **Technical constraints:** explicit technologies, patterns, limitations.
-5. **Acceptance criteria:** how to verify completion.
-6. **Client-specific work rules:** every client-specific instruction or convention in the ticket or comments (naming, imposed wording/labels, date/currency format, process constraints, "never do X", validation/QA requirements, code conventions). Dedicated section: easy to miss, critical for compliance.
-7. **Ambiguities / missing information:** list anything unclear; no interactive questions (read-only).
-
-**`--feedback`:** focus on the most recent client-feedback comments; distinguish what is already implemented from what needs changes; separate bug fixes, requested modifications and new requirements.
-
-### 5. Check Design / Figma References
-
-If the ticket (description, comments, linked documents, attachments) references a design or Figma link:
-
-1. Retrieve it via the Figma MCP tools (`get_design_context`, `get_screenshot`, `get_metadata`) on the referenced URL or node.
-2. Compare design against specification and report inconsistencies: elements in the design but not the ticket text and vice versa, uncovered states/screens, diverging labels. They feed both "Ambiguities" and the cases to cover.
-3. No design referenced: skip and note "no design provided". Figma MCP unavailable: report it and continue without the design check.
-
-### 6. Explore the Codebase
-
-1. Use the Task tool with `subagent_type=Explore` to, based on the detected repository type:
-   - Find existing patterns related to each requirement
-   - Locate the files and modules that handle (or should handle) each case
-   - Determine the current state of the code for the affected area
-2. Document findings relevant to the gap analysis with concrete references (`path:line`).
-
-**`--feedback`:** also identify files modified in the initial implementation and existing tests that may need updates.
-
-### 7. Gap Analysis
-
-Second core deliverable. Compare each case/requirement from step 4 against the code state from step 6 and classify it **covered** / **partially covered** / **missing**, with affected files (`path:line`). **`--feedback`:** orient the analysis toward the requested deltas rather than the whole feature.
-
-### 8. Present Report
-
-Output the report directly (no plan file, no plan mode) as structured markdown:
-
----
-
-**Ticket:** `<title>` (`CU-<id>`)
-**Status / Priority:** `<status>` / `<priority>`
-**Repo type:** backend | frontend | fullstack
-
-#### Goal
-
-_1-3 sentences: the why._
-
-#### Specification
-
-- Functional requirements (list)
-- Cases to cover (exhaustive: nominal, edge, error, permissions, empty states…)
-- Technical constraints
-- Acceptance criteria
-
-#### ⚠️ Client-Specific Work Rules
-
-_Every client-specific instruction or convention. "No specific rules identified" otherwise._
-
-#### Design Consistency (Figma)
-
-_If a design is referenced: discrepancies design ↔ spec. Otherwise "No design provided"._
-
-#### Gap Analysis (code vs spec)
-
-| Case / Requirement | Code state | Gap to close | Affected files |
-|--------------------|------------|--------------|----------------|
-| ... | Covered / Partial / Missing | ... | `path:line` |
-
-#### Ambiguities to Resolve
-
-_Unclear ticket points plus design inconsistencies (no interactive question)._
-
----
-
-**`--feedback`:** add a "Feedback Summary" section listing each feedback item, marking fixes vs enhancements.
-
-## Notes
-
-- Read-only: modifies no file, does not update the ticket, performs no Git action.
-- No ordered implementation plan or execution order: the user builds their checklist from the gap analysis. See `/hxm:plan-ticket` for a turnkey plan.
-- Falls back to manual ticket details if the ClickUp MCP is unavailable; if the Figma MCP is unavailable, reports it and continues without the design check.
-- `--context` is incorporated into the analysis; `--feedback` refocuses it on client returns on existing work.
+The report, in markdown, directly in the conversation: ticket title, ID, status and priority; goal;
+specification; client-specific work rules (or "No specific rules identified"); design consistency; a
+gap table (case, code state, gap to close, files); ambiguities to resolve; with `--feedback`, a
+feedback summary marking each item as fix or enhancement.

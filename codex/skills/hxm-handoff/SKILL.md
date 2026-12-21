@@ -3,92 +3,46 @@ name: hxm-handoff
 description: Use when the user asks for a handoff, for a prompt aimed at another repository, worktree or branch, or wants to pass part of the current work to another agent. Produces a briefing ready to copy-paste or to send to a named agent.
 ---
 
-# Handoff Prompt Generator
+# Handoff
 
-Generates a handoff prompt for an agent in another context (another repository, or another worktree or branch of this one), built from the session's work and the branch. For another repository it captures the exact interface contract so the other side cannot break it. The prompt is emitted ready to copy-paste, or sent to a named agent with `--to`. Modifies no files.
+Write a briefing that lets an agent with zero context continue the work elsewhere: another repository
+(`frontend`, `lambda`, `backend`), or another worktree or branch of this one. Modify no file.
 
-## Usage
+- `<target-context>`: where the work continues. Ask when it does not say whether it is another
+  repository or this one.
+- `--to <agent-name>`: also send the briefing to that agent.
 
-```bash
-$hxm-handoff <target-context> [--to <agent-name>]
-```
+## Gather
 
-| Argument | Description |
-|----------|-------------|
-| `target-context` | Required. Where the work continues: another repo (e.g. `frontend`, `lambda`, `backend`) or another worktree/branch of this repo (e.g. `worktree feat/perf-fixes`). |
-| `--to` | Optional. Agent to send the prompt to directly, instead of only printing it. |
+Take the work from the conversation (what changed and why) and from the branch since its real fork
+point (`git log` and `git diff` from `git merge-base HEAD <parent>`; find the parent with `git reflog`
+or ask). When the session covers several independent topics, ask which one to hand off.
 
-## Examples
+For **another repository**, extract the interface contract from the code as it is on the branch: API
+routes (method, path, request and response payloads, status codes), events and their payloads, exposed
+schemas, enum values, constants, headers, query parameters. **Quote the exact names, types and casing
+from the source, never from memory**: the other side builds against them, and a paraphrased field name
+is a bug shipped in two repositories.
 
-```bash
-# API changes to the frontend repo
-$hxm-handoff frontend
+## The briefing
 
-# Part of the work to another worktree of this repo
-$hxm-handoff "worktree on branch feat/perf-fixes"
+1. **Context**: what was done and why, naming the source repository and branch.
+2. **Interface contract (do not break)**, in code blocks, for another repository. For the same
+   repository, **Starting point** instead: the branch to start from and the commits or files to build
+   on.
+3. **Tasks** for the target, ordered by dependency.
+4. **Constraints**: the target's conventions when known, and implementing exactly these tasks, nothing
+   more.
+5. **Verification**: what to test, and which flows to exercise end-to-end against the contract.
 
-# Deployment part to a running agent
-$hxm-handoff lambda --to 869emq0nf-pow-worker
-```
+No session shorthand: never "here" or "the fix above" without naming the repository, branch or file.
 
-## Process
+## Done
 
-### 1. Gather the Work Done Here
+The briefing alone in a single markdown code block, for a one-action copy-paste.
 
-- Review the conversation: what was implemented or changed, and why.
-- Several independent topics in the session: ask which one to hand off, never guess.
-- Complete with the branch history from its real fork point:
+With `--to`, Codex cannot message other sessions: tell the user to paste the block into that agent.
 
-```bash
-git log $(git merge-base HEAD <parent-branch>)..HEAD --oneline
-git diff $(git merge-base HEAD <parent-branch>)..HEAD
-```
-
-Parent branch unknown: check `git reflog` or ask the user.
-
-### 2. Determine the Target Kind
-
-- **Another repository** (a different codebase consuming or completing the work): run step 3.
-- **Same repository, another worktree or branch** (shared codebase, no contract to protect): skip step 3, drop the interface-contract section, and instead name the branch the target must start from and the commits or files to build on.
-
-If `target-context` does not make the kind clear, ask the user.
-
-### 3. Extract the Interface Contract (another repository only)
-
-Identify every surface the target interacts with and extract the **exact values from the code**, never approximate or invent. Read the source files to quote exact field names, types and casing:
-
-- API routes: method, path, request and response payload shapes, status codes.
-- Events: names, payload schemas.
-- Database or data schemas exposed to the other side.
-- Enum values, constants, header names, query parameters.
-
-### 4. Determine the Target-Side Tasks
-
-Derive what the target must do to consume or complete the work, ordered by dependency (what must exist first).
-
-### 5. Generate the Handoff Prompt
-
-Exact structure:
-
-1. **Context** — what was done here and why, in a few sentences; name the repository and branch it comes from.
-2. **Interface contract (do not break)** — another repository only: the step 3 routes/payloads/events/schemas with exact values, in code blocks. Same repository: replace with **Starting point** (branch to start from, commits or files to build on).
-3. **Tasks** — ordered list of tasks in the target.
-4. **Constraints** — the target's conventions if known, and a strict-scope instruction (implement exactly these tasks, nothing more).
-5. **Verification** — how to validate completion (what to test, which flows to exercise end-to-end against the contract).
-
-### 6. Output
-
-Emit the prompt inside a **single markdown code block** for one-action copy-paste. Nothing else goes inside the block.
-
-### 7. Send to an Agent (only with `--to`)
-
-- Codex cannot message other sessions: tell the user to paste the step 6 block into the agent named `<agent-name>`.
-
-## Notes
-
-- Read-only: never modifies, creates or commits any file.
-- Contract values come from the code as it currently is on the branch: quote, do not paraphrase.
-- The prompt is for an agent with zero context: no session shorthand, no "here" without naming the repo and branch.
 
 ## Guardrails
 
