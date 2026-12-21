@@ -95,7 +95,7 @@ render_claude_command() { # <workflow-file> <out-root> <bindings>
   jq -e --arg n "$name" 'has($n)' "$bindings" >/dev/null \
     || render_fail "No Claude binding declared for command \"$name\" in $bindings."
 
-  model="$(jq -r --arg n "$name" '.[$n].model' "$bindings")"
+  model="$(jq -r --arg n "$name" '.[$n].model // empty' "$bindings")"
   tools="$(jq -r --arg n "$name" '.[$n]["allowed-tools"] | join(", ")' "$bindings")"
   manual_only="$(jq -r --arg n "$name" '.[$n]["disable-model-invocation"] // false' "$bindings")"
 
@@ -103,9 +103,9 @@ render_claude_command() { # <workflow-file> <out-root> <bindings>
   {
     printf -- '---\n'
     printf 'description: %s\n' "$description"
-    printf 'argument-hint: %s\n' "$arguments"
+    if [ -n "$arguments" ]; then printf 'argument-hint: %s\n' "$arguments"; fi
     printf 'allowed-tools: [%s]\n' "$tools"
-    printf 'model: %s\n' "$model"
+    if [ -n "$model" ]; then printf 'model: %s\n' "$model"; fi
     if [ "$manual_only" = "true" ]; then printf 'disable-model-invocation: true\n'; fi
     printf -- '---\n'
     render_body "$file" claude
@@ -121,14 +121,14 @@ render_claude_agent() { # <expert-file> <out-root> <bindings>
   jq -e --arg n "$name" 'has($n)' "$bindings" >/dev/null \
     || render_fail "No Claude binding declared for agent \"$name\" in $bindings."
 
-  tools="$(jq -r --arg n "$name" '.[$n].tools' "$bindings")"
+  tools="$(jq -r --arg n "$name" '.[$n].tools // empty' "$bindings")"
 
   mkdir -p "$out_root/agents"
   {
     printf -- '---\n'
     printf 'name: %s\n' "$name"
     printf 'description: %s\n' "$description"
-    printf 'tools: %s\n' "$tools"
+    if [ -n "$tools" ]; then printf 'tools: %s\n' "$tools"; fi
     printf -- '---\n'
     render_body "$file" claude
   } > "$out_root/agents/$name.md"
