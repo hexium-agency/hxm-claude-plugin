@@ -33,6 +33,9 @@ Focus on the code itself:
 - A style or static-analysis PR must change no behavior: check it, and check that the code it removes
   as dead is really unused.
 
+Nits are part of the review: a naming, ordering or convention issue is reported like any other
+finding, labeled as a nit, never filtered out.
+
 Functional behavior is QA's job: report a functional problem only when it is truly blocking. When the
 user asks why a design choice is useful (a pattern, polymorphism), explain it and say whether it is
 implemented correctly.
@@ -44,7 +47,7 @@ code around each change, then review it with the criteria above.
 
 ## Done
 
-Findings ranked by severity, blocking ones first, each with its location (`path:line`), why it matters
+Findings ranked by severity, blocking ones first and nits last, each with its location (`path:line`), why it matters
 and the fix. Do not post anything on GitHub. When the user asks for comments, draft them in their own
 review tone if their instructions define one, and post them at most as a pending review they submit
 themselves.
