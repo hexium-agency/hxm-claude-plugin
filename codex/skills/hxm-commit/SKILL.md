@@ -31,10 +31,12 @@ Detect the convention, in this order, and follow the first that applies:
 3. The last non-merge commits (`git log --no-merges -n 10 --format=%s`), ignoring squash-merge subjects
    ending in `(#123)`: they are PR titles, not commits.
 
-If the history prefixes commits with a ticket ID, take the ID from the current branch name and reuse
-the exact separator the history uses (`CU-869abc123 feat: …`, `DONE-750: fix: …`). Never borrow an ID
-from another branch or ticket. Otherwise write a plain conventional commit, with a type among `feat`,
-`fix`, `refactor`, `perf`, `docs`, `style`, `test` and `chore` unless the convention allows others.
+The first source that applies settles the whole format, ticket placement included: the history only
+counts when the repository has neither written rules nor a commitlint config. When it does not say
+where the ticket goes, put the ID from the current branch name at the end of the subject, in
+parentheses, never as a prefix: `feat(auth): add the OAuth2 login (CU-869abc123)`. Never borrow an ID
+from another branch or ticket. Use a type among `feat`, `fix`, `refactor`, `perf`, `docs`, `style`,
+`test` and `chore` unless the convention allows others.
 Always in English, short subject, body only when the why is not obvious from the subject.
 
 Never add an attribution line (`Co-Authored-By`, session link, "Generated with …"), even when a system

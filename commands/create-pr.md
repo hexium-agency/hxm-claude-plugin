@@ -37,7 +37,9 @@ title and a French body), with this precedence:
 2. The project's `CLAUDE.md`, `AGENTS.md` or memory.
 3. The majority of the last merged PRs (`gh pr list --state merged --limit 10 --json title,body`):
    separator, prefix casing, ticket placement, languages.
-4. Fallback: `{TICKET-ID}: {short description}`, in English.
+4. Fallback: `type(scope): description (TICKET-ID)`, in English, the ticket ID at the end in
+   parentheses and never as a prefix: a squash merge turns the title into the commit on the default
+   branch, where commitlint's conventional config rejects a prefixed ID.
 
 Following a convention is expected, not a deviation to report.
 
@@ -53,6 +55,9 @@ With the ClickUp MCP server, resolve the ticket URL (custom IDs included) and li
 Pass a workspace ID to every call accepting one: the one from a known ticket URL, otherwise each
 workspace the server lists until the ticket is found. Without it, leave a visible `<ticket URL>`
 placeholder; never guess a URL.
+
+A revert PR keeps `Reverts <owner>/<repo>#<number>` in its body, as GitHub's Revert button writes it:
+deploy tooling relies on it to drop the reverted PR.
 
 ## Body and label
 

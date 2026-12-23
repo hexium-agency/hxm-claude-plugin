@@ -23,8 +23,9 @@ commits, each one a logical unit a reviewer can read on its own, then report the
   pushed: it decides whether amending is possible.
 - Detect the commit convention as $hxm-commit does: the repository's `CLAUDE.md` or
   `AGENTS.md`, then a commitlint config, then the last non-merge commits, ignoring squash-merge
-  subjects ending in `(#123)`. A ticket prefix comes from the current branch, with the separator the
-  history uses; never borrow one from another ticket.
+  subjects ending in `(#123)`. The first source that applies settles the format, ticket placement
+  included; when it does not say, the ID from the current branch goes at the end in parentheses,
+  never as a prefix. Never borrow one from another ticket.
 
 ## What stays out
 
