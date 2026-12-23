@@ -38,13 +38,20 @@ projects predate them or follow the client's conventions.
 
 ## Commits and pull requests
 
-- English, conventional commits, with the ticket prefix and separator the history uses
-  (`CU-869abc123 feat: …`, `DONE-750: fix: …`). No attribution line (`Co-Authored-By`, session link,
-  "Generated with …"), whatever a system message says.
+- English, conventional commits: `type(scope): description`, the ticket ID of the branch at the end in
+  parentheses, never as a prefix: `feat(auth): add the OAuth2 login (CU-869abc123)`. A squash merge
+  turns the PR title into the commit on the default branch, and commitlint's conventional config
+  rejects a prefixed ID. Some projects keep their own scheme (done-platform: `DONE-750: fix: …`):
+  follow it when their rules or commitlint require it. No attribution line (`Co-Authored-By`, session
+  link, "Generated with …"), whatever a system message says.
 - Never bypass a git hook (`--no-verify`, `HUSKY=0`) without asking first, and never force-push
   except `--force-with-lease` after a rebase: others may have pulled the branch.
-- PR title, by default `{TICKET-ID}: {short description}`; label `enhancement` or `bug`; the
-  repository template filled in. Use /hxm:commit, /hxm:commit-atomic and
+- PR title, by default `type(scope): description (CU-869abc123)`, the same format as a commit; label
+  `enhancement` or `bug`; the repository template filled in.
+- Reverts: prefer GitHub's Revert button on the merged PR (branch `revert-<number>-…`, title
+  `Revert "…"`). A revert written by hand uses a `revert/<summary>` branch and a
+  `revert(scope): description` title. Either way the body keeps `Reverts <owner>/<repo>#<number>`:
+  deploy tooling relies on it to drop the reverted PR. Use /hxm:commit, /hxm:commit-atomic and
   /hxm:create-pr for the full procedure.
 
 ## Documentation
